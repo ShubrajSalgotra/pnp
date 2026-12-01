@@ -89,10 +89,18 @@
 
 ## Form Patterns & Inputs
 
-- **International Phone Input Group** (`LandingPage.tsx`)
+- **International Phone Input Group** (`landing/DemoRequestModal.tsx`)
   - Unified flex container coupling `<select>` country code prefix with `<input type="tel">`.
-  - Includes right-padding (`pr-7`) on select box to prevent text overlapping arrow icon.
+  - Includes right-padding (`pr-8`) on select box to prevent text overlapping arrow icon.
   - Integrated required indicator asterisks (`*`) and regex validation rules.
+
+## Landing Page (`src/components/landing/`)
+
+- Font: Manrope. Off-white `#fafaf7` base; green only for primary actions and accents, gold for eyebrows.
+- `landing-button-primary` / `landing-button-secondary` pill buttons (`landing.css`).
+- `Reveal` (3D scroll-in) and `TiltCard` (pointer tilt) in `Motion.tsx`.
+- `ChessScene`: scroll-driven 3D board.
+- `DemoRequestModal`: Radix dialog holding the coaching inquiry form.
 
 ## Utility classes in `src/index.css`
 

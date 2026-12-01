@@ -13,6 +13,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock3,
   Coins,
   CircleX,
   Lightbulb,
@@ -97,30 +98,12 @@ type PuzzleMoveFeedback = {
   message: string;
 };
 
-function squarePoint(square: string) {
-  return {
-    x: square.charCodeAt(0) - 97,
-    y: Number(square[1]) - 1,
-  };
-}
-
-function isSquareOnArrow(square: string, arrow: Arrow): boolean {
-  const point = squarePoint(square);
-  const start = squarePoint(arrow.startSquare);
-  const end = squarePoint(arrow.endSquare);
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return false;
-
-  const projection = Math.max(
-    0,
-    Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared)
-  );
-  const closestX = start.x + projection * dx;
-  const closestY = start.y + projection * dy;
-  return Math.hypot(point.x - closestX, point.y - closestY) <= 0.7;
-}
+type EngineCandidate = {
+  moveUci: string;
+  san: string;
+  evaluation: number;
+  depth: number;
+};
 
 const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   puzzle,
@@ -153,6 +136,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const [lineAnalysisMessage, setLineAnalysisMessage] = useState('');
   const [isOpponentThinking, setIsOpponentThinking] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isAnalysisMode, setIsAnalysisMode] = useState(false);
+  const [isTimedOut, setIsTimedOut] = useState(false);
+  const [selectedTimerSeconds, setSelectedTimerSeconds] = useState<60 | 180 | null>(null);
+  const [timeRemainingSeconds, setTimeRemainingSeconds] = useState<number | null>(null);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [engineCandidates, setEngineCandidates] = useState<EngineCandidate[]>([]);
+  const [isAnalyzingPosition, setIsAnalyzingPosition] = useState(false);
+  const [engineAnalysisMessage, setEngineAnalysisMessage] = useState('');
+  const [pointsEarned, setPointsEarned] = useState<number | null>(null);
   const [isMuted] = useState(false);
 
   // Coins & Theme unlock milestones (0, 400, 600, 800)
@@ -242,8 +234,8 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const resultSavedRef = useRef(false);
   const completedRewardedRef = useRef(false);
   const engineRequestIdRef = useRef(0);
+  const positionAnalysisRequestIdRef = useRef(0);
   const moveHistoryRef = useRef<PuzzleMoveSnapshot[]>([]);
-  const arrowStartSquareRef = useRef<string | null>(null);
   const [moveHistoryLength, setMoveHistoryLength] = useState(0);
 
   // Load user streak and points from Firestore
@@ -285,7 +277,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setMoveFeedback(null);
     setDrawnLineArrows([]);
     setWrongMoveSignal(0);
-    arrowStartSquareRef.current = null;
     setArrowResetKey((prev) => prev + 1);
     setIsAnalyzingLine(false);
     setLineAnalysisMessage('');
@@ -293,6 +284,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setMoveHistoryLength(0);
     setIsOpponentThinking(false);
     setIsCompleted(false);
+    positionAnalysisRequestIdRef.current += 1;
     resultSavedRef.current = false;
     completedRewardedRef.current = false;
     engineRequestIdRef.current += 1;
@@ -300,7 +292,41 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     if (opponentTimerRef.current) {
       window.clearTimeout(opponentTimerRef.current);
     }
-  }, [puzzle]);
+    setIsAnalysisMode(false);
+    setIsTimedOut(false);
+    setTimeRemainingSeconds(selectedTimerSeconds);
+    setIsTimerRunning(false);
+    setEngineCandidates([]);
+    setIsAnalyzingPosition(false);
+    setEngineAnalysisMessage('');
+    setPointsEarned(null);
+  }, [puzzle, selectedTimerSeconds]);
+
+  useEffect(() => {
+    if (!isTimerRunning) return;
+
+    const timerId = window.setInterval(() => {
+      setTimeRemainingSeconds((remaining) => {
+        if (remaining === null) return null;
+        return Math.max(remaining - 1, 0);
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [isTimerRunning]);
+
+  useEffect(() => {
+    if (!isTimerRunning || timeRemainingSeconds !== 0) return;
+    setIsTimerRunning(false);
+    setIsTimedOut(true);
+    setIsAnalysisMode(true);
+  }, [isTimerRunning, timeRemainingSeconds]);
+
+  useEffect(() => {
+    if (isCompleted || isTimedOut) {
+      setIsTimerRunning(false);
+    }
+  }, [isCompleted, isTimedOut]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -309,6 +335,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         window.clearTimeout(opponentTimerRef.current);
       }
       engineRequestIdRef.current += 1;
+      positionAnalysisRequestIdRef.current += 1;
     };
   }, []);
 
@@ -322,6 +349,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       resultSavedRef.current = true;
       try {
         const result = await recordPracticeResult(user.uid, puzzle, attempts, hints);
+        setPointsEarned(result.pointsEarned);
         if (result.stats?.points) {
           setTotalCoins(result.stats.points);
           try {
@@ -338,6 +366,45 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     },
     [puzzle]
   );
+
+  const runEngineAnalysis = useCallback(async (position: Chess) => {
+    const requestId = ++positionAnalysisRequestIdRef.current;
+    setIsAnalyzingPosition(true);
+    setEngineAnalysisMessage('');
+
+    try {
+      const candidates = await stockfishService.getCandidateMoves(position.fen(), 12, 3);
+      if (requestId !== positionAnalysisRequestIdRef.current) return;
+
+      const positionFen = position.fen();
+      const formattedCandidates = candidates.map((candidate) => {
+        const candidateGame = new Chess(positionFen);
+        const from = candidate.moveUci.slice(0, 2);
+        const to = candidate.moveUci.slice(2, 4);
+        const promotion = candidate.moveUci[4] || 'q';
+        let san = `${from}-${to}`;
+        try {
+          san = candidateGame.move({ from, to, promotion }).san;
+        } catch (error) {
+          console.error('Could not format an engine variation:', error);
+        }
+        return { ...candidate, san };
+      });
+
+      setEngineCandidates(formattedCandidates);
+      if (formattedCandidates.length === 0) {
+        setEngineAnalysisMessage('The engine found no legal continuations from this position.');
+      }
+    } catch (error: unknown) {
+      if (requestId !== positionAnalysisRequestIdRef.current) return;
+      console.error('Puzzle position analysis failed:', error);
+      setEngineAnalysisMessage('Engine analysis could not be loaded. Please try again.');
+    } finally {
+      if (requestId === positionAnalysisRequestIdRef.current) {
+        setIsAnalyzingPosition(false);
+      }
+    }
+  }, []);
 
   // Play opponent response move
   const playOpponentReply = useCallback(
@@ -370,7 +437,9 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
           // Check if solution complete after opponent move
           if (updatedIndex >= puzzle.requiredSolutionUci.length) {
             setIsCompleted(true);
+            setIsAnalysisMode(true);
             setMoveFeedback({ status: 'correct', message: 'Puzzle complete! Great sequence.' });
+            void runEngineAnalysis(nextGame);
             if (!completedRewardedRef.current) {
               completedRewardedRef.current = true;
               setTotalCoins((prev) => {
@@ -402,6 +471,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       playCheck,
       playSoundMove,
       puzzle.requiredSolutionUci,
+      runEngineAnalysis,
       saveCompletedPuzzle,
       wrongAttempts,
     ]
@@ -426,7 +496,11 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
 
   const handleMoveAttempt = useCallback(
     (from: string, to: string): boolean => {
-      if (isCompleted || isOpponentThinking) return false;
+      if (isCompleted || isTimedOut || isOpponentThinking) return false;
+      if (!isTimerRunning && selectedTimerSeconds !== null) {
+        setIsTimerRunning(true);
+        setTimeRemainingSeconds(selectedTimerSeconds);
+      }
 
       const expectedUci = puzzle.requiredSolutionUci[solutionIndex];
       if (!expectedUci) return false;
@@ -498,7 +572,9 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       if (nextIndex >= puzzle.requiredSolutionUci.length) {
         // Puzzle fully completed!
         setIsCompleted(true);
+        setIsAnalysisMode(true);
         setMoveFeedback({ status: 'correct', message: 'Puzzle complete! Great move.' });
+        void runEngineAnalysis(nextGame);
         if (!completedRewardedRef.current) {
           completedRewardedRef.current = true;
           setTotalCoins((prev) => {
@@ -535,6 +611,9 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       isCompleted,
       isMuted,
       isOpponentThinking,
+      isTimedOut,
+      isTimerRunning,
+      selectedTimerSeconds,
       playCapture,
       playCheck,
       showWrongMoveFeedback,
@@ -542,6 +621,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       playSoundMove,
       lastMove,
       puzzle.requiredSolutionUci,
+      runEngineAnalysis,
       saveCompletedPuzzle,
       solutionIndex,
       wrongAttempts,
@@ -551,7 +631,60 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   // Square click selection
   const handleSquareClick = useCallback(
     (square: string) => {
-      if (isCompleted || isOpponentThinking) return;
+      if (isAnalysisMode) {
+        const currentPiece = game.get(square as Square);
+        if (!selectedSquare) {
+          if (currentPiece) {
+            setSelectedSquare(square);
+            const moves = game.moves({ square: square as Square, verbose: true });
+            setLegalMoves(moves.map((move) => move.to));
+          }
+          return;
+        }
+
+        if (currentPiece && !legalMoves.includes(square)) {
+          if (square === selectedSquare) {
+            setSelectedSquare(null);
+            setLegalMoves([]);
+          } else {
+            setSelectedSquare(square);
+            const moves = game.moves({ square: square as Square, verbose: true });
+            setLegalMoves(moves.map((move) => move.to));
+          }
+          return;
+        }
+
+        const nextGame = new Chess(game.fen());
+        let move: Move | null = null;
+        try {
+          move = nextGame.move({ from: selectedSquare, to: square, promotion: 'q' });
+        } catch {
+          return;
+        }
+        if (!move) return;
+
+        moveHistoryRef.current = [
+          ...moveHistoryRef.current,
+          {
+            fen: game.fen(),
+            solutionIndex,
+            lastMove: lastMove?.toTint ? null : lastMove,
+          },
+        ];
+        setMoveHistoryLength(moveHistoryRef.current.length);
+        setGame(nextGame);
+        setLastMove({ from: move.from, to: move.to });
+        setSelectedSquare(null);
+        setLegalMoves([]);
+        setDrawnLineArrows([]);
+        setEngineCandidates([]);
+        setEngineAnalysisMessage('Analyze this position to refresh the engine variations.');
+        positionAnalysisRequestIdRef.current += 1;
+        setIsAnalyzingPosition(false);
+        return;
+      }
+
+      if (isCompleted || isTimedOut || isOpponentThinking) return;
 
       const currentPiece = game.get(square as Square);
       const studentColor = puzzle.toMove === 'white' ? 'w' : 'b';
@@ -588,11 +721,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     [
       game,
       handleMoveAttempt,
+      isAnalysisMode,
       isCompleted,
       isOpponentThinking,
+      isTimedOut,
+      legalMoves,
       lastMove,
       puzzle.toMove,
       selectedSquare,
+      solutionIndex,
     ]
   );
 
@@ -607,64 +744,12 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setLineAnalysisMessage('');
   }, []);
 
-  const handleBoardMouseDown = useCallback(
-    (square: string, event: React.MouseEvent) => {
-      if (event.button === 0 && !isCompleted && !isOpponentThinking && !isAnalyzingLine) {
-        arrowStartSquareRef.current = square;
-      }
-    },
-    [isAnalyzingLine, isCompleted, isOpponentThinking]
-  );
-
-  const handleBoardMouseUp = useCallback(
-    (square: string, event: React.MouseEvent) => {
-      if (event.button !== 0 || isCompleted || isOpponentThinking || isAnalyzingLine) {
-        arrowStartSquareRef.current = null;
-        return;
-      }
-      const startSquare = arrowStartSquareRef.current;
-      arrowStartSquareRef.current = null;
-      if (!startSquare || startSquare === square) return;
-
-      setDrawnLineArrows((previous) => {
-        const existingIndex = previous.findIndex(
-          (arrow) => arrow.startSquare === startSquare && arrow.endSquare === square
-        );
-        if (existingIndex >= 0) {
-          return previous.filter((_, index) => index !== existingIndex);
-        }
-        return [
-          ...previous,
-          {
-            startSquare,
-            endSquare: square,
-            color: 'rgba(255, 170, 0, 0.9)',
-          },
-        ];
-      });
+  const handleArrowsChange = useCallback(
+    (arrows: Arrow[]) => {
+      setDrawnLineArrows(arrows);
       invalidateLineAnalysis();
     },
-    [invalidateLineAnalysis, isAnalyzingLine, isCompleted, isOpponentThinking]
-  );
-
-  const handleSquareRightClick = useCallback(
-    (square: string) => {
-      if (isCompleted || isOpponentThinking || isAnalyzingLine) return;
-      let removeIndex = -1;
-      for (let index = drawnLineArrows.length - 1; index >= 0; index -= 1) {
-        const arrow = drawnLineArrows[index];
-        if (isSquareOnArrow(square, arrow)) {
-          removeIndex = index;
-          break;
-        }
-      }
-      if (removeIndex < 0) return;
-
-      const arrowToRemove = drawnLineArrows[removeIndex];
-      setDrawnLineArrows((previous) => previous.filter((arrow) => arrow !== arrowToRemove));
-      invalidateLineAnalysis();
-    },
-    [drawnLineArrows, invalidateLineAnalysis, isAnalyzingLine, isCompleted, isOpponentThinking]
+    [invalidateLineAnalysis]
   );
 
   const handleHintClick = () => {
@@ -701,6 +786,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const handleUndo = () => {
     const previousPosition = moveHistoryRef.current.pop();
     if (!previousPosition) return;
+    const wasAnalysisMode = isAnalysisMode;
 
     if (opponentTimerRef.current) {
       window.clearTimeout(opponentTimerRef.current);
@@ -708,13 +794,14 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     }
 
     engineRequestIdRef.current += 1;
+    positionAnalysisRequestIdRef.current += 1;
     setGame(new Chess(previousPosition.fen));
     setSolutionIndex(previousPosition.solutionIndex);
     setLastMove(previousPosition.lastMove);
     setSelectedSquare(null);
     setLegalMoves([]);
     setIsOpponentThinking(false);
-    setIsCompleted(false);
+    if (!wasAnalysisMode) setIsCompleted(false);
     setHintStage(0);
     setHintMessage('');
     setMoveFeedback(null);
@@ -722,6 +809,9 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setArrowResetKey((prev) => prev + 1);
     setIsAnalyzingLine(false);
     setLineAnalysisMessage('');
+    setEngineCandidates([]);
+    setEngineAnalysisMessage('Analyze this position to refresh the engine variations.');
+    setIsAnalyzingPosition(false);
     setMoveHistoryLength(moveHistoryRef.current.length);
   };
 
@@ -731,6 +821,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       opponentTimerRef.current = null;
     }
     engineRequestIdRef.current += 1;
+    positionAnalysisRequestIdRef.current += 1;
     setGame(new Chess(puzzle.fen));
     setSelectedSquare(null);
     setLegalMoves([]);
@@ -747,20 +838,23 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setMoveHistoryLength(0);
     setIsOpponentThinking(false);
     setIsCompleted(false);
+    setIsAnalysisMode(false);
+    setIsTimedOut(false);
+    setIsTimerRunning(false);
+    setTimeRemainingSeconds(selectedTimerSeconds);
+    setEngineCandidates([]);
+    setIsAnalyzingPosition(false);
+    setEngineAnalysisMessage('');
   };
 
-  // Hint arrows are overlays; students draw their own line directly on the board.
+  // Hint arrows are overlays; user-drawn arrows stay in the board's internal arrow state.
   const customArrows = useMemo((): ChessArrow[] => {
-    const arrows: ChessArrow[] = drawnLineArrows.map((arrow) => ({
-      startSquare: arrow.startSquare,
-      endSquare: arrow.endSquare,
-      color: arrow.color,
-    }));
+    const arrows: ChessArrow[] = [];
     if (hintStage === 2 && hintFromSquare && hintToSquare) {
       arrows.push({ startSquare: hintFromSquare, endSquare: hintToSquare, color: '#34d399' });
     }
     return arrows;
-  }, [drawnLineArrows, hintFromSquare, hintStage, hintToSquare]);
+  }, [hintFromSquare, hintStage, hintToSquare]);
 
   const handleAnalyzeLine = async () => {
     if (isCompleted || isOpponentThinking || isAnalyzingLine) return;
@@ -877,6 +971,12 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       isCapture: Boolean(game.get(to as Square)),
     }));
   }, [game, legalMoves]);
+  const timerSelectionLocked =
+    isTimerRunning || solutionIndex > 0 || wrongAttempts > 0 || isCompleted || isTimedOut;
+  const formattedTimeRemaining =
+    timeRemainingSeconds === null
+      ? null
+      : `${Math.floor(timeRemainingSeconds / 60)}:${String(timeRemainingSeconds % 60).padStart(2, '0')}`;
 
   return (
     <div className="mx-auto w-full max-w-5xl py-2 sm:py-4">
@@ -900,15 +1000,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
             <ChessboardView
               fen={game.fen()}
               boardOrientation={boardOrientation}
-              isInteractive={!isCompleted && !isOpponentThinking}
+              isInteractive={
+                !isOpponentThinking && (isAnalysisMode || (!isCompleted && !isTimedOut))
+              }
               allowPieceDragging={false}
               onPieceClick={handleSquareClick}
               onSquareClick={handleSquareClick}
-              onBoardMouseDown={handleBoardMouseDown}
-              onBoardMouseUp={handleBoardMouseUp}
-              onSquareRightClick={handleSquareRightClick}
-              allowDrawingArrows={false}
-              clearArrowsOnClick={false}
+              onArrowsChange={handleArrowsChange}
+              allowDrawingArrows={true}
+              clearArrowsOnClick={true}
               arrowResetKey={arrowResetKey}
               lastMove={lastMove}
               selectedSquare={selectedSquare}
@@ -932,7 +1032,10 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         {/* Right: Minimalist Controls, Coin Card & Theme Unlocker */}
         <div className="lg:col-span-4 xl:col-span-4 space-y-4 pt-1">
           <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-[#1e2025] dark:text-white/65">
-            Click a piece, then click its destination to move. Left-drag between squares to draw an analysis arrow; right-click an arrow to remove it.
+            Click a piece, then click its destination to move. Right-click and drag to draw an analysis arrow; a normal click clears arrows.
+            {selectedTimerSeconds !== null && !isTimerRunning && !isTimedOut && (
+              <span className="ml-1">The timer starts with your first move.</span>
+            )}
             {drawnLineArrows.length > 0 && (
               <span className="ml-1 font-semibold text-slate-800 dark:text-white">
                 {drawnLineArrows.length} {drawnLineArrows.length === 1 ? 'move' : 'moves'} drawn
@@ -940,8 +1043,47 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
             )}
           </div>
 
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[#1e2025]">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-white/70">
+              <Clock3 className="h-4 w-4" />
+              Timer
+            </span>
+            {([
+              { label: 'Off', seconds: null },
+              { label: '1 min', seconds: 60 },
+              { label: '3 min', seconds: 180 },
+            ] as const).map(({ label, seconds }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setSelectedTimerSeconds(seconds);
+                  setTimeRemainingSeconds(seconds);
+                }}
+                disabled={timerSelectionLocked}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  selectedTimerSeconds === seconds
+                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-400/15 dark:text-indigo-200'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            {formattedTimeRemaining && (
+              <span
+                role="timer"
+                className={`ml-auto text-sm font-extrabold tabular-nums ${
+                  isTimedOut ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'
+                }`}
+              >
+                {isTimedOut ? 'Time up' : formattedTimeRemaining}
+              </span>
+            )}
+          </div>
+
           {/* Puzzle controls */}
-          {!isCompleted ? (
+          {!isCompleted && !isTimedOut ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -1001,13 +1143,13 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                title="Review / Reset position"
+                title={isTimedOut ? 'Try this puzzle again' : 'Reset puzzle position'}
                 className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 transition cursor-pointer shadow-md"
               >
                 <ScanSearch className="h-5 w-5" />
               </button>
 
-              {/* Purple Pill Next Puzzle CTA */}
+              {/* Next puzzle CTA */}
               <button
                 type="button"
                 onClick={onNext}
@@ -1066,6 +1208,66 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
             </div>
           )}
 
+          {isTimedOut && (
+            <div
+              role="status"
+              className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-semibold text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-200"
+            >
+              Time is up. Your attempt has ended; the board is open for manual analysis.
+            </div>
+          )}
+
+          {isAnalysisMode && (
+            <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-400/20 dark:bg-indigo-400/10">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-indigo-950 dark:text-indigo-100">
+                    Analysis mode
+                  </p>
+                  <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-100/70">
+                    Play either side on the board to explore variations.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void runEngineAnalysis(game)}
+                  disabled={isAnalyzingPosition}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:cursor-wait disabled:opacity-60 dark:border-indigo-300/30 dark:bg-white/10 dark:text-indigo-100 dark:hover:bg-white/15"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  {isAnalyzingPosition ? 'Analyzing…' : 'Analyze position'}
+                </button>
+              </div>
+              {engineCandidates.length > 0 && (
+                <ol className="space-y-1.5 border-t border-indigo-200/80 pt-2 dark:border-indigo-300/20">
+                  {engineCandidates.map((candidate, index) => {
+                    const score = Math.abs(candidate.evaluation) >= 99000
+                      ? `M${Math.max(1, Math.round((100000 - Math.abs(candidate.evaluation)) / 100))}`
+                      : `${candidate.evaluation > 0 ? '+' : ''}${(candidate.evaluation / 100).toFixed(1)}`;
+                    return (
+                      <li
+                        key={`${candidate.moveUci}-${index}`}
+                        className="flex items-center justify-between gap-3 text-xs text-indigo-950 dark:text-indigo-100"
+                      >
+                        <span className="font-semibold">
+                          {index + 1}. {candidate.san}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          {score} <span className="text-[10px] opacity-70">d{candidate.depth}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {engineAnalysisMessage && (
+                <p role="status" className="text-xs text-indigo-800 dark:text-indigo-100/80">
+                  {engineAnalysisMessage}
+                </p>
+              )}
+            </div>
+          )}
+
           {(isAnalyzingLine || lineAnalysisMessage) && (
             <div
               role="status"
@@ -1086,7 +1288,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                 </span>
                 {isCompleted && (
                   <span className="text-emerald-600 dark:text-emerald-400 font-extrabold text-xs animate-in zoom-in-75 duration-300">
-                    +10 🪙
+                    +{pointsEarned ?? 10} 🪙
                   </span>
                 )}
               </div>
@@ -1096,6 +1298,13 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                 <span>🪙</span>
                 <span className="tabular-nums font-mono">{totalCoins}</span>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-white/5">
+              <span className="font-semibold text-slate-600 dark:text-white/65">Puzzle rating</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                {puzzle.estRating}
+              </span>
             </div>
 
             {/* Glowing Emerald-Gold Progress Bar toward Next Board Unlock */}

@@ -50,3 +50,12 @@ This document outlines the detailed refinements made to the Puzzle & Practice tr
 ## 🧪 Verification
 - `npm run build` executed successfully with 0 errors.
 - Verified smooth animations, vector piece rendering, and state persistence.
+
+## Practice Puzzle Analysis & Timer
+
+The Practice puzzle trainer now uses right-click-and-drag to draw analysis arrows;
+an ordinary click clears them. Students can select no timer, 1 minute, or 3 minutes,
+with the countdown starting on their first move. When a puzzle is solved (or the
+timer expires), the board switches to manual analysis so either side can be played.
+Stockfish shows up to three candidate moves for the current position, and the puzzle's
+estimated rating remains visible alongside the live coin balance and earned reward.
