@@ -1,0 +1,4 @@
+// Generated from the Pawnsposes AI content. Edit the source content, not this file.
+import type { GameInfo } from '../types';
+
+export const GAMES: Record<string, GameInfo> = {"24":{"w":"Sämisch","b":"Nimzowitsch","yr":"1923","res":"0-1"},"30":{"w":"Capablanca","b":"Treybal","yr":"1929","res":"1-0"},"45":{"w":"Byrne","b":"Fischer","yr":"1956","res":"0-1"},"46":{"w":"Polugaevsky","b":"Nezhmetdinov","yr":"1958","res":"0-1"},"53":{"w":"Tal","b":"Larsen","yr":"1965","res":"1-0"},"58":{"w":"Fischer","b":"Spassky","yr":"1972","res":"1-0"},"66":{"w":"Karpov","b":"Kasparov","yr":"1985","res":"0-1"},"68":{"w":"Kasparov","b":"Karpov","yr":"1986","res":"1-0"},"73":{"w":"Kasparov","b":"Topalov","yr":"1999","res":"1-0"},"81":{"w":"Carlsen","b":"Caruana","yr":"2018","res":"1-0"},"82":{"w":"Ding Liren","b":"Gukesh","yr":"2024","res":"0-1"},"83":{"w":"Praggnanandhaa","b":"Sarana","yr":"2025","res":"1-0"}};

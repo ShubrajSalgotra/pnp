@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -7,10 +7,18 @@ interface ThemeContextValue {
   isDark: boolean;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
+  /** Shows the light theme without changing the saved preference. */
+  setForceLight: (forceLight: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = 'pawnsposes-theme';
+const PUBLIC_PATHS = ['/', '/login', '/register', '/learn'];
+
+/** Pages seen before login are light from the very first paint. */
+const startsLight = () =>
+  typeof window !== 'undefined' &&
+  (PUBLIC_PATHS.includes(window.location.pathname) || !localStorage.getItem('authToken'));
 
 const getInitialTheme = (): Theme => {
   if (typeof window === 'undefined') return 'light';
@@ -24,9 +32,13 @@ const getInitialTheme = (): Theme => {
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
 
+  const [forceLight, setForceLight] = useState(startsLight);
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark' && !forceLight);
+  }, [theme, forceLight]);
+
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
     localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
@@ -34,7 +46,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleTheme = () => setThemeState((current) => (current === 'dark' ? 'light' : 'dark'));
 
   return (
-    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', toggleTheme, setTheme, setForceLight }}>
       {children}
     </ThemeContext.Provider>
   );

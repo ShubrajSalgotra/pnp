@@ -1,7 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useLayoutEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Navbar from './components/Navbar';
 import UserPrefsSync from './components/UserPrefsSync';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
@@ -10,9 +10,10 @@ import { AppLayout } from './components/layout/AppLayout';
 // Keep the lightest entry routes eager for first paint.
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 
 // Code-split pages for performance
-const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const LearnPage = lazy(() => import('./pages/LearnPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const GameAnalysisPage = lazy(() => import('./pages/GameAnalysisPage'));
 const OpponentPracticePage = lazy(() => import('./pages/OpponentPracticePage'));
@@ -24,6 +25,8 @@ const PremiumPage = lazy(() => import('./pages/PremiumPage'));
 const PracticePage = lazy(() => import('./pages/PracticePage'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
 const LeaderboardPage = lazy(() => import('./components/Leaderboard'));
+const BoardDesignPreview = lazy(() => import('./pages/BoardDesignPreview'));
+const Board3DPreview = lazy(() => import('./pages/Board3DPreview'));
 
 const RouteFallback: React.FC = () => (
   <div className="flex min-h-[50vh] items-center justify-center">
@@ -56,7 +59,14 @@ const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const isLandingPage = location.pathname === '/';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-  const isPublicView = !currentUser || isLandingPage || isAuthPage;
+  const isLearnPage = location.pathname === '/learn';
+  const isPublicView = !currentUser || isLandingPage || isAuthPage || isLearnPage;
+
+  // The landing and sign-in pages are always light; the saved theme applies after login.
+  const { setForceLight } = useTheme();
+  useLayoutEffect(() => {
+    setForceLight(isPublicView);
+  }, [isPublicView, setForceLight]);
 
   return (
     <div className="app-canvas min-h-screen">
@@ -76,6 +86,9 @@ const AppShell: React.FC = () => {
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
+            <Route path="/board-preview" element={<BoardDesignPreview />} />
+            <Route path="/board-preview-3d" element={<Board3DPreview />} />
+            <Route path="/learn" element={<LearnPage />} />
             <Route
               path="/login"
               element={

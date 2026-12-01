@@ -1,605 +1,319 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button } from '../components/ui/Button';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowDown, ArrowRight, Brain, Check, ChevronLeft, ChevronRight, GraduationCap, Pause, Play, Plus, Target } from 'lucide-react';
+import { AchievementCard, PhotoJourney } from '../components/landing/PhotoJourney';
+import { DemoRequestModal } from '../components/landing/DemoRequestModal';
+import { LandingFooter } from '../components/landing/LandingFooter';
+import { Reveal, TiltCard } from '../components/landing/Motion';
+import { scrollToSection } from '../components/landing/scrollToSection';
 import {
-  ArrowRight,
-  BarChart3,
-  Brain,
-  CalendarCheck,
-  CheckCircle,
-  GraduationCap,
-  Mail,
-  Medal,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  Trophy
-} from 'lucide-react';
+  ACHIEVEMENTS,
+  FAQS,
+  OFFERINGS,
+  PRICING_PLANS,
+  SITE_CONTACT,
+  STEPS
+} from '../components/landing/landingContent';
+import '../components/landing/landing.css';
+import '../components/landing/showcase.css';
 
-const countryCodes = [
-  { code: '+1', name: '🇺🇸 +1' },
-  { code: '+1', name: '🇨🇦 +1' },
-  { code: '+91', name: '🇮🇳 +91' },
-  { code: '+44', name: '🇬🇧 +44' },
-  { code: '+61', name: '🇦🇺 +61' },
-  { code: '+971', name: '🇦🇪 +971' },
-  { code: '+65', name: '🇸🇬 +65' },
-  { code: '+49', name: '🇩🇪 +49' },
-  { code: '+33', name: '🇫🇷 +33' },
-  { code: '+39', name: '🇮🇹 +39' },
-  { code: '+34', name: '🇪🇸 +34' },
-  { code: '+31', name: '🇳🇱 +31' },
-  { code: '+41', name: '🇨🇭 +41' },
-  { code: '+46', name: '🇸🇪 +46' },
-  { code: '+47', name: '🇳🇴 +47' },
-  { code: '+45', name: '🇩🇰 +45' },
-  { code: '+353', name: '🇮🇪 +353' },
-  { code: '+64', name: '🇳🇿 +64' },
-  { code: '+27', name: '🇿🇦 +27' },
-  { code: '+55', name: '🇧🇷 +55' },
-  { code: '+52', name: '🇲🇽 +52' },
-  { code: '+81', name: '🇯🇵 +81' },
-  { code: '+82', name: '🇰🇷 +82' },
-  { code: '+86', name: '🇨🇳 +86' },
-  { code: '+852', name: '🇭🇰 +852' },
-  { code: '+60', name: '🇲🇾 +60' },
-  { code: '+63', name: '🇵🇭 +63' },
-  { code: '+966', name: '🇸🇦 +966' },
-  { code: '+974', name: '🇶🇦 +974' },
-  { code: '+968', name: '🇴🇲 +968' },
-  { code: '+965', name: '🇰🇼 +965' },
-  { code: '+973', name: '🇧🇭 +973' },
-  { code: '+92', name: '🇵🇰 +92' },
-  { code: '+880', name: '🇧🇩 +880' },
-  { code: '+94', name: '🇱🇰 +94' },
-  { code: '+977', name: '🇳🇵 +977' },
-  { code: '+20', name: '🇪🇬 +20' },
-  { code: '+234', name: '🇳🇬 +234' },
-  { code: '+254', name: '🇰🇪 +254' },
-  { code: '+54', name: '🇦🇷 +54' },
-  { code: '+56', name: '🇨🇱 +56' },
-  { code: '+57', name: '🇨🇴 +57' }
-];
+const DEMO_HASH = '#book-demo';
+const SLIDE_MS = 3800;
+const offeringIcons = [GraduationCap, Brain, Target];
+
+const sectionClass = 'mx-auto max-w-7xl px-5 sm:px-8';
+const eyebrowClass = 'text-xs font-semibold uppercase tracking-[0.18em] text-gold-700 sm:text-sm';
+const headingClass = 'mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-5xl';
+
+/* Hero and story fill the screen: text on the left, photos or art on the right.
+   The left padding lines the text up with the sections below on very wide screens. */
+const splitClass = 'lg:grid lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]';
+const textColumnClass = 'px-5 sm:px-8 lg:pl-[max(3rem,calc((100vw-90rem)/2))] lg:pr-4';
+/* Sizes follow both screen width and height, so short laptops do not overflow. */
+const bodyClass = 'max-w-xl text-base leading-7 text-gray-600 sm:text-lg sm:leading-8 lg:text-[clamp(1.05rem,min(1.45vw,2.5vh),1.375rem)] lg:leading-relaxed';
+
+/** "How it works" stays pinned on one screen; each screen of scrolling shows the next step. */
+const useStoryStep = () => {
+  const storyRef = useRef<HTMLElement>(null);
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const update = () => {
+      const story = storyRef.current;
+      if (!story) return;
+      const step = Math.round(-story.getBoundingClientRect().top / window.innerHeight);
+      setActiveStep(Math.min(STEPS.length - 1, Math.max(0, step)));
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return { storyRef, activeStep };
+};
 
 const LandingPage: React.FC = () => {
-  const coachingEmail = 'Pawnsposes@gmail.com';
-  const [contactForm, setContactForm] = useState({
-    name: '',
-    email: '',
-    countryCode: '+1',
-    whatsapp: '',
-    ageGroup: 'Under 8',
-    interest: 'Personalized coaching',
-    mode: 'Online',
-    message: ''
-  });
-  const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [contactError, setContactError] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
+  const { storyRef, activeStep } = useStoryStep();
+  const heroSlotRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const storySlotRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [photo, setPhoto] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const showPhoto = (index: number) => setPhoto((index + ACHIEVEMENTS.length) % ACHIEVEMENTS.length);
 
-  const achievementPhotos = [
-    {
-      name: 'Aaryan Deepu and Arjun Deepu',
-      src: '/achievements/aaryan_deepu_and_arjun_deepu.jpeg'
-    },
-    {
-      name: 'Arin Kulkarni',
-      src: '/achievements/arin_kulkarn.jpeg'
-    },
-    {
-      name: 'Arish Praharaj',
-      src: '/achievements/arish_praharaj.jpeg'
-    },
-    {
-      name: 'Diego Alfo',
-      src: '/achievements/diego_alfo.jpeg'
-    },
-    {
-      name: 'Sofia Stangu',
-      src: '/achievements/sofia_stangu.jpeg'
-    },
-    {
-      name: 'Tvam Iyer',
-      src: '/achievements/tvam_iyer.jpeg'
-    }
-  ];
-  const achievementLoop = [...achievementPhotos, ...achievementPhotos];
-  const achievementCardStyles = [
-    'w-[250px] sm:w-[310px] lg:w-[360px]',
-    'w-[210px] sm:w-[260px] lg:w-[300px] translate-y-6',
-    'w-[235px] sm:w-[285px] lg:w-[330px] -translate-y-3',
-    'w-[220px] sm:w-[270px] lg:w-[310px] translate-y-2',
-    'w-[255px] sm:w-[320px] lg:w-[370px] -translate-y-5',
-    'w-[215px] sm:w-[265px] lg:w-[305px] translate-y-7'
-  ];
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setTimeout(() => setPhoto((current) => (current + 1) % ACHIEVEMENTS.length), SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [photo, playing]);
 
-  const strengths = [
-    {
-      icon: <GraduationCap className="h-5 w-5" />,
-      title: 'Personal coaching',
-      text: 'Clear lessons for kids, tournament players, and adult improvers.'
-    },
-    {
-      icon: <Brain className="h-5 w-5" />,
-      title: 'Game insight',
-      text: 'Analysis turns recent games into practical training priorities.'
-    },
-    {
-      icon: <Target className="h-5 w-5" />,
-      title: 'Focused practice',
-      text: 'Puzzles, review, and study tasks match the student level.'
-    }
-  ];
+  const openDemo = useCallback(() => setIsDemoOpen(true), []);
 
-  const stats = [
-    { value: '1:1', label: 'Coaching attention' },
-    { value: 'All', label: 'Age groups' },
-    { value: 'Game', label: 'Based training' }
-  ];
+  // The navbar (and any shared link) opens the form through /#book-demo.
+  useEffect(() => {
+    if (location.hash === DEMO_HASH) setIsDemoOpen(true);
+  }, [location.hash, location.key]);
 
-  const pricingPlans = [
-    {
-      name: 'Free',
-      price: '$0',
-      features: ['5 game analyses per month', 'Basic puzzle generation', 'Simple progress tracking']
-    },
-    {
-      name: 'Premium',
-      price: '$9.99',
-      features: ['Unlimited game analyses', 'Advanced style detection', 'Weekly reports'],
-      popular: true
-    },
-    {
-      name: 'Coach',
-      price: '$29.99',
-      features: ['Manage students', 'Bulk analysis tools', 'Advanced reporting dashboard']
-    }
-  ];
-
-  const updateContactField = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = event.target;
-    setContactForm((current) => ({ ...current, [name]: value }));
-  };
-
-  const handleContactSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setContactStatus('sending');
-    setContactError('');
-
-    const trimmedName = contactForm.name.trim();
-    const trimmedEmail = contactForm.email.trim();
-    const trimmedWhatsapp = contactForm.whatsapp.trim();
-    const fullWhatsappNumber = `${contactForm.countryCode} ${trimmedWhatsapp}`;
-
-    if (!trimmedName || !trimmedEmail || !trimmedWhatsapp) {
-      setContactStatus('error');
-      setContactError('Please fill in all required fields (Name, Email, and WhatsApp number).');
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      setContactStatus('error');
-      setContactError('Please enter a valid email address (e.g., name@example.com).');
-      return;
-    }
-
-    const digitsOnly = trimmedWhatsapp.replace(/\D/g, '');
-    if (digitsOnly.length < 5 || digitsOnly.length > 14) {
-      setContactStatus('error');
-      setContactError('Please enter a valid phone number for your selected country code.');
-      return;
-    }
-
-    const subject = `Coaching request from ${trimmedName || 'Pawnsposes student'}`;
-
-    try {
-      const response = await fetch(`https://formsubmit.co/ajax/${coachingEmail}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          _subject: subject,
-          _template: 'table',
-          _captcha: 'false',
-          _replyto: trimmedEmail,
-          name: trimmedName,
-          email: trimmedEmail,
-          whatsapp: fullWhatsappNumber,
-          ageGroup: contactForm.ageGroup,
-          interest: contactForm.interest,
-          preferredMode: contactForm.mode,
-          message: contactForm.message
-        })
-      });
-      const result = await response.json();
-
-      if (!response.ok || result.success === false) {
-        throw new Error('Contact form submission failed');
-      }
-
-      setContactStatus('sent');
-      setContactForm({
-        name: '',
-        email: '',
-        countryCode: '+1',
-        whatsapp: '',
-        ageGroup: 'Under 8',
-        interest: 'Personalized coaching',
-        mode: 'Online',
-        message: ''
-      });
-    } catch (error) {
-      console.error(error);
-      setContactError('Please email us directly if this continues.');
-      setContactStatus('error');
+  const handleDemoOpenChange = (open: boolean) => {
+    setIsDemoOpen(open);
+    if (!open && location.hash === DEMO_HASH) {
+      navigate({ pathname: '/', search: location.search }, { replace: true, preventScrollReset: true });
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f7faf5] text-gray-950">
-      <section className="relative isolate overflow-hidden bg-primary-900">
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(18,56,38,1)_0%,rgba(9,33,23,1)_48%,rgba(23,70,47,1)_100%)]" />
-        <div className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),transparent)]" />
-        <div className="absolute -right-24 top-24 h-80 w-80 rounded-full bg-gold-300/10 blur-3xl" />
-        <div className="relative mx-auto grid min-h-[760px] max-w-7xl grid-cols-1 items-center gap-10 px-4 pb-12 pt-28 sm:px-6 sm:pt-32 lg:grid-cols-[minmax(0,0.88fr)_minmax(430px,0.72fr)] lg:gap-16 lg:px-8">
-          <div className="max-w-3xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-gold-300/40 bg-white/10 px-3 py-1 text-sm font-medium text-gold-100 backdrop-blur">
-              <Sparkles className="h-4 w-4" />
-              Chess coaching powered by real game insight
-            </div>
-            <h1 className="max-w-4xl text-4xl font-bold leading-tight tracking-normal text-white sm:text-5xl lg:text-7xl">
-              Pawnsposes builds sharper chess students.
-            </h1>
-            <p className="mt-6 max-w-2xl text-base leading-8 text-primary-50/90 sm:text-lg">
-              Structured coaching, practical analysis, and focused practice for young learners, tournament players, and ambitious improvers.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href="#coaching-contact">
-                <Button size="lg" className="w-full bg-gold-400 text-primary-900 hover:bg-gold-300 sm:w-auto">
-                  Request Coaching
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </a>
-              <Link to="/register">
-                <Button size="lg" variant="outline" className="w-full border-white/30 bg-white/10 text-white hover:bg-white/15 sm:w-auto">
-                  Start Free Analysis
-                </Button>
-              </Link>
-            </div>
-
-            <div className="mt-12 grid max-w-3xl grid-cols-3 gap-3">
-              {stats.map((stat) => (
-                <div key={stat.label} className="border-l border-gold-300/50 pl-4 text-white">
-                  <div className="text-2xl font-bold text-gold-200 sm:text-3xl">{stat.value}</div>
-                  <div className="mt-1 text-xs uppercase tracking-wide text-primary-50/75 sm:text-sm">{stat.label}</div>
-                </div>
+    <div className="landing-root landing-font min-h-screen text-gray-950">
+      <section className={`flex flex-col lg:min-h-screen ${splitClass}`}>
+        <div className="flex h-[58svh] flex-col pb-2 pt-20 lg:order-2 lg:h-screen lg:pb-6">
+          <div ref={heroSlotRef} className="showcase-glow min-h-0 flex-1" />
+          <div className="showcase-controls" role="group" aria-label="Student achievements slideshow">
+            <button type="button" onClick={() => showPhoto(photo - 1)} aria-label="Previous student"><ChevronLeft /></button>
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {ACHIEVEMENTS.map((item, index) => (
+                <span key={item.src} className={`h-1.5 rounded-full transition-all duration-300 ${index === photo ? 'w-5 bg-primary-700' : 'w-1.5 bg-black/15'}`} />
               ))}
             </div>
+            <button type="button" onClick={() => showPhoto(photo + 1)} aria-label="Next student"><ChevronRight /></button>
+            <button type="button" onClick={() => setPlaying((value) => !value)} aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}>
+              {playing ? <Pause /> : <Play />}
+            </button>
           </div>
-
-          <div className="relative mx-auto hidden h-[560px] w-full max-w-[500px] md:block lg:justify-self-end">
-            <div className="absolute left-1 top-10 z-0 hidden w-36 rotate-[-10deg] rounded-3xl border border-white/20 bg-white/[0.14] p-2 shadow-2xl shadow-black/20 backdrop-blur lg:block xl:left-0 xl:w-36">
-              <img
-                src="/achievements/tvam_iyer.jpeg"
-                alt="Tvam Iyer achievement"
-                className="aspect-[3/4] w-full rounded-2xl object-cover object-top"
-              />
-            </div>
-            <div className="absolute right-0 top-28 z-20 hidden w-32 rotate-[7deg] rounded-3xl border border-white/25 bg-white/[0.16] p-2 shadow-2xl shadow-black/25 backdrop-blur lg:block xl:w-36">
-              <img
-                src="/achievements/sofia_stangu.jpeg"
-                alt="Sofia Stangu achievement"
-                className="aspect-[3/4] w-full rounded-2xl object-cover object-top"
-              />
-            </div>
-            <div className="absolute bottom-28 left-8 z-20 hidden w-32 rotate-[6deg] rounded-3xl border border-white/25 bg-white/[0.16] p-2 shadow-2xl shadow-black/25 backdrop-blur lg:block xl:w-36">
-              <img
-                src="/achievements/diego_alfo.jpeg"
-                alt="Diego Alfo achievement"
-                className="aspect-[3/4] w-full rounded-2xl object-cover object-top"
-              />
-            </div>
-            <div className="relative z-10 ml-auto mr-10 max-w-[350px] rounded-[2rem] border border-white/15 bg-white/10 p-3 shadow-2xl shadow-black/20 backdrop-blur xl:mr-16">
-              <div className="overflow-hidden rounded-[1.45rem] bg-primary-900">
-                <img
-                  src="/achievements/arish_praharaj.jpeg"
-                  alt="Arish Praharaj holding a chess trophy"
-                  className="h-[410px] w-full object-cover object-center lg:h-[445px]"
-                />
-              </div>
-              <div className="mt-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-primary-900">
-                <span>Student achievements</span>
-                <Trophy className="h-4 w-4 text-gold-600" />
-              </div>
-            </div>
+        </div>
+        <div className={`flex flex-col justify-center py-8 lg:order-1 lg:min-h-screen lg:pt-20 ${textColumnClass}`}>
+          <p className={eyebrowClass}>Chess coaching · All age groups</p>
+          <h1 className="mt-4 text-[2rem] font-extrabold leading-[1.08] tracking-tight sm:text-6xl lg:text-[clamp(3rem,min(5.2vw,10vh),5.75rem)] lg:leading-[1.04]">
+            Chess coaching built on <span className="text-primary-700">your own games </span> for kids & adults.
+          </h1>
+          <p className={`mt-5 lg:mt-6 ${bodyClass}`}>
+            We study how you play, find what is holding you back, and coach you with a clear plan to fix it.
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-9">
+            <button type="button" onClick={openDemo} className="landing-button-primary landing-button-large">
+              Book free demo
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <Link to="/learn" className="landing-button-secondary landing-button-large">
+              Start learning Free
+            </Link>
           </div>
+          <a
+            href="#how-it-works"
+            onClick={(event) => scrollToSection(event, 'how-it-works')}
+            className="mt-8 hidden w-fit items-center gap-2 text-base font-semibold text-gray-500 transition hover:text-gray-900 lg:inline-flex"
+          >
+            See how it works
+            <ArrowDown className="h-4 w-4 motion-safe:animate-bounce" />
+          </a>
         </div>
       </section>
 
-      <section className="bg-white py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {strengths.map((item) => (
-              <div key={item.title} className="rounded-lg border border-primary-900/10 bg-[#fbfcf8] p-6 shadow-sm">
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-primary-800 text-gold-100">
-                  {item.icon}
-                </div>
-                <h2 className="text-lg font-semibold text-primary-900">{item.title}</h2>
-                <p className="mt-3 text-sm leading-6 text-gray-600">{item.text}</p>
-              </div>
+      {/* Height = 1 screen + 3 step changes of one screen each + a short hold */}
+      <section
+        ref={storyRef}
+        id="how-it-works"
+        className="relative h-[440vh] supports-[height:100svh]:h-[440svh]"
+      >
+        <div ref={stageRef} className="sticky top-0 h-screen overflow-hidden supports-[height:100svh]:h-[100svh]">
+          <div className={`flex h-full flex-col pt-20 ${splitClass}`}>
+            <div ref={storySlotRef} className="showcase-glow h-[40%] flex-shrink-0 lg:order-2 lg:h-full" />
+            {/* All steps share one grid cell; only the active one is visible */}
+            <div className={`grid min-h-0 flex-1 lg:order-1 lg:h-full ${textColumnClass}`}>
+              {STEPS.map((step, index) => (
+                <article
+                  key={step.title}
+                  className={`landing-panel flex flex-col justify-center ${
+                    index === activeStep ? 'is-active' : index < activeStep ? 'is-past' : ''
+                  }`}
+                >
+                  <p className={eyebrowClass}>How it works · Step {index + 1} of {STEPS.length}</p>
+                  <h2 className="mt-3 text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[clamp(2.5rem,min(4.2vw,8vh),4.5rem)]">
+                    {step.title}
+                  </h2>
+                  <p className={`mt-3 lg:mt-5 ${bodyClass}`}>{step.text}</p>
+                  <ul className="mt-4 space-y-2.5 lg:mt-6 lg:space-y-3.5">
+                    {step.points.map((point) => (
+                      <li key={point} className="flex items-center gap-2.5 text-sm font-medium text-gray-800 sm:text-base lg:text-lg">
+                        <Check className="h-4 w-4 flex-shrink-0 text-primary-600 lg:h-5 lg:w-5" />
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                  {index === 0 && (
+                    <button type="button" onClick={openDemo} className="landing-button-primary landing-button-large mt-5 w-fit lg:mt-8">
+                      Book free demo
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+          <div className="absolute inset-x-0 bottom-3 hidden justify-center gap-1.5 lg:flex" aria-hidden="true">
+            {STEPS.map((step, index) => (
+              <span
+                key={step.title}
+                className={`h-1.5 rounded-full transition-all duration-300 ${index === activeStep ? 'w-6 bg-primary-700' : 'w-1.5 bg-black/15'}`}
+              />
             ))}
           </div>
         </div>
       </section>
 
-      <section className="overflow-hidden bg-[#f7faf5] py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl">
-              <p className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gold-700">
-                <Medal className="h-4 w-4" />
-                Achievements
-              </p>
-              <h2 className="text-3xl font-bold text-primary-900 md:text-5xl">Students making their moves count.</h2>
-            </div>
-            <p className="max-w-md text-sm leading-6 text-gray-600">
-              Pawnsposes students bring their preparation to tournaments, school events, and competitive chess boards.
-            </p>
-          </div>
-        </div>
-
-        <div className="achievement-marquee group relative">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-20 bg-gradient-to-r from-[#f7faf5] to-transparent sm:w-36" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-20 bg-gradient-to-l from-[#f7faf5] to-transparent sm:w-36" />
-          <div className="achievement-track flex w-max gap-5 px-4 py-8 sm:gap-6 sm:px-6 lg:px-8">
-            {achievementLoop.map((photo, index) => (
-              <figure
-                key={`${photo.src}-${index}`}
-                className={`${achievementCardStyles[index % achievementCardStyles.length]} flex-shrink-0 overflow-hidden rounded-[1.4rem] bg-white shadow-xl shadow-primary-900/10 ring-1 ring-primary-900/10 transition duration-500 hover:-translate-y-2 hover:shadow-2xl`}
-                aria-hidden={index >= achievementPhotos.length}
-              >
-                <div className="aspect-[3/4] overflow-hidden bg-[#edf3ea]">
-                  <img
-                    src={photo.src}
-                    alt={`${photo.name} achievement`}
-                    className="h-full w-full object-contain p-2 transition duration-500 hover:scale-[1.02]"
-                    loading={index < 3 ? 'eager' : 'lazy'}
-                  />
-                </div>
-                <figcaption className="flex items-center justify-between gap-3 bg-white px-4 py-3 text-sm font-semibold text-primary-900">
-                  <span>{photo.name}</span>
-                  <Trophy className="h-4 w-4 flex-shrink-0 text-gold-600" />
-                </figcaption>
+      <section id="students" className="scroll-mt-4 pb-20 pt-24 sm:pb-24">
+        <div className={sectionClass}>
+          <p className={eyebrowClass}>Achievements</p>
+          <h2 className={headingClass}>Students making their moves count.</h2>
+          {/* Two rows that scroll sideways; the extra bottom space keeps card shadows visible */}
+          <div ref={gridRef} className="photo-grid mt-6" tabIndex={0} aria-label="Student achievement photos">
+            {ACHIEVEMENTS.map((item) => (
+              <figure key={item.src}>
+                <AchievementCard photo={item} />
               </figure>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="bg-primary-900 py-16 text-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-          <div>
-            <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-gold-200">How it works</p>
-            <h2 className="text-3xl font-bold md:text-4xl">Simple path, serious improvement.</h2>
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {['Share games or goals', 'Find the training priority', 'Practice with a clear plan'].map((step, index) => (
-              <div key={step} className="rounded-lg border border-white/15 bg-white/8 p-5">
-                <span className="text-sm font-semibold text-gold-200">0{index + 1}</span>
-                <p className="mt-3 font-semibold">{step}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white py-20">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-[0.75fr_1.25fr] lg:px-8">
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gold-700">
-              <BarChart3 className="h-4 w-4" />
-              Plans
-            </p>
-            <h2 className="text-3xl font-bold text-primary-900 md:text-4xl">Choose the right training pace.</h2>
-            <p className="mt-4 text-sm leading-6 text-gray-600">
-              Start with analysis, then move into deeper coaching and progress tracking when ready.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {pricingPlans.map((plan) => (
-              <div key={plan.name} className={`relative rounded-lg border p-6 ${plan.popular ? 'border-gold-400 bg-gold-50 shadow-md' : 'border-primary-900/10 bg-[#fbfcf8]'}`}>
-                {plan.popular && (
-                  <span className="absolute -top-3 left-4 rounded-full bg-gold-400 px-3 py-1 text-xs font-semibold text-primary-900">
-                    Popular
-                  </span>
-                )}
-                <h3 className="text-xl font-bold text-primary-900">{plan.name}</h3>
-                <div className="mt-3 text-3xl font-bold text-gray-950">{plan.price}</div>
-                <ul className="mt-5 space-y-3">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex gap-2 text-sm text-gray-700">
-                      <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-600" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+      <section className="border-t border-black/[0.07] bg-white py-20 sm:py-24">
+        <div className={sectionClass}>
+          <Reveal>
+            <p className={eyebrowClass}>What we do</p>
+            <h2 className={headingClass}>Coaching, analysis and practice in one place.</h2>
+          </Reveal>
+          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {OFFERINGS.map((item, index) => {
+              const Icon = offeringIcons[index];
+              return (
+                <Reveal key={item.title} delay={index * 90}>
+                  <TiltCard className="h-full rounded-2xl border border-black/[0.08] bg-[#fafaf7] p-7">
+                    <Icon className="h-6 w-6 text-primary-700" />
+                    <h3 className="mt-5 text-xl font-bold">{item.title}</h3>
+                    <p className="mt-2 text-base leading-7 text-gray-600">{item.text}</p>
+                  </TiltCard>
+                </Reveal>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section id="coaching-contact" className="bg-[#f7faf5] py-20">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gold-700">
-              <CalendarCheck className="h-4 w-4" />
-              Contact Pawnsposes
+      <section id="plans" className="scroll-mt-10 border-t border-black/[0.07] bg-white py-20 sm:py-24">
+        <div className={sectionClass}>
+          <Reveal>
+            <p className={eyebrowClass}>Plans</p>
+            <h2 className={headingClass}>Choose the right training pace.</h2>
+            <p className="mt-4 max-w-xl text-base leading-7 text-gray-600 sm:text-lg">
+              Start with free analysis, then move into deeper coaching and progress tracking when ready.
             </p>
-            <h2 className="text-3xl font-bold text-primary-900 md:text-5xl">Request a class or coaching plan.</h2>
-            <p className="mt-5 leading-7 text-gray-600">
-              Share the student level, goals, and preferred class mode. Pawnsposes will suggest the next step.
-            </p>
-            <div className="mt-6 rounded-lg border border-primary-900/10 bg-white p-5 text-sm text-gray-700">
-              <div className="mb-2 flex items-center gap-2 font-semibold text-primary-900">
-                <Mail className="h-4 w-4 text-gold-600" />
-                Direct email
-              </div>
-              <a href="mailto:contact@pawnsposes.com" className="text-primary-700 hover:text-primary-900">
-                contact@pawnsposes.com
-              </a>
-            </div>
-            <div className="mt-6 flex items-center gap-3 text-sm text-primary-900">
-              <ShieldCheck className="h-5 w-5 text-gold-600" />
-              <span>Thoughtful coaching for steady progress.</span>
-            </div>
-          </div>
-
-          <form onSubmit={handleContactSubmit} className="rounded-lg border border-primary-900/10 bg-white p-6 shadow-sm">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <label className="text-sm font-medium text-primary-900">
-                Student or parent name <span className="text-red-500">*</span>
-                <input
-                  required
-                  name="name"
-                  value={contactForm.name}
-                  onChange={updateContactField}
-                  className="mt-2 h-11 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                  placeholder="Enter your name"
-                />
-              </label>
-              <label className="text-sm font-medium text-primary-900">
-                Email <span className="text-red-500">*</span>
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  value={contactForm.email}
-                  onChange={updateContactField}
-                  className="mt-2 h-11 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                  placeholder="you@example.com"
-                />
-              </label>
-              <label className="text-sm font-medium text-primary-900">
-                WhatsApp number <span className="text-red-500">*</span>
-                <div className="mt-2 flex rounded-md shadow-sm">
-                  <select
-                    name="countryCode"
-                    value={contactForm.countryCode}
-                    onChange={updateContactField}
-                    className="h-11 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 pl-2 pr-7 text-xs sm:text-sm font-medium text-gray-700 focus:border-primary-600 focus:ring-primary-600 shrink-0"
-                  >
-                    {countryCodes.map((item, index) => (
-                      <option key={`${item.code}-${index}`} value={item.code}>
-                        {item.name}
-                      </option>
+          </Reveal>
+          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {PRICING_PLANS.map((plan, index) => (
+              <Reveal key={plan.name} delay={index * 90}>
+                <TiltCard
+                  className={`h-full rounded-2xl border p-7 ${plan.popular ? 'border-primary-700 bg-white ring-1 ring-primary-700' : 'border-black/[0.08] bg-[#fafaf7]'}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold">{plan.name}</h3>
+                    {plan.popular && (
+                      <span className="rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-800">Popular</span>
+                    )}
+                  </div>
+                  <p className="mt-4 text-4xl font-extrabold tracking-tight">{plan.price}</p>
+                  <ul className="mt-6 space-y-3">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex gap-2.5 text-base text-gray-700">
+                        <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-600" />
+                        {feature}
+                      </li>
                     ))}
-                  </select>
-                  <input
-                    required
-                    type="tel"
-                    name="whatsapp"
-                    value={contactForm.whatsapp}
-                    onChange={updateContactField}
-                    className="h-11 w-full rounded-r-md border border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                    placeholder="Mobile / WhatsApp number"
-                  />
-                </div>
-              </label>
-              <label className="text-sm font-medium text-primary-900">
-                Age group
-                <select
-                  name="ageGroup"
-                  value={contactForm.ageGroup}
-                  onChange={updateContactField}
-                  className="mt-2 h-11 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                >
-                  <option>Under 8</option>
-                  <option>8-12</option>
-                  <option>13-17</option>
-                  <option>Adult learner</option>
-                  <option>Coach or school inquiry</option>
-                </select>
-              </label>
-              <label className="text-sm font-medium text-primary-900">
-                Interested in
-                <select
-                  name="interest"
-                  value={contactForm.interest}
-                  onChange={updateContactField}
-                  className="mt-2 h-11 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                >
-                  <option>Personalized coaching</option>
-                  <option>Trial class</option>
-                  <option>Tournament preparation</option>
-                  <option>Game analysis session</option>
-                  <option>Group classes</option>
-                </select>
-              </label>
-              <label className="text-sm font-medium text-primary-900">
-                Preferred class mode
-                <select
-                  name="mode"
-                  value={contactForm.mode}
-                  onChange={updateContactField}
-                  className="mt-2 h-11 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                >
-                  <option>Online</option>
-                  <option>In-person</option>
-                  <option>Hybrid</option>
-                  <option>Not sure yet</option>
-                </select>
-              </label>
-              <label className="text-sm font-medium text-primary-900 md:col-span-2">
-                Message
-                <textarea
-                  required
-                  name="message"
-                  value={contactForm.message}
-                  onChange={updateContactField}
-                  rows={5}
-                  className="mt-2 w-full rounded-md border-gray-300 text-sm focus:border-primary-600 focus:ring-primary-600"
-                  placeholder="Share current level, goals, preferred timings, or any questions."
-                />
-              </label>
-            </div>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-sm">
-                {contactStatus === 'sent' && (
-                  <p className="font-medium text-primary-800">Thanks. Your inquiry has been sent.</p>
-                )}
-                {contactStatus === 'error' && (
-                  <p className="font-medium text-red-600">We could not send this right now. {contactError}</p>
-                )}
-                {contactStatus !== 'sent' && contactStatus !== 'error' && (
-                  <p className="text-gray-500">Your inquiry will be sent directly to Pawnsposes.</p>
-                )}
-              </div>
-              <Button type="submit" disabled={contactStatus === 'sending'} className="bg-primary-800 hover:bg-primary-900">
-                {contactStatus === 'sending' ? 'Sending...' : 'Send Inquiry'}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </form>
+                  </ul>
+                </TiltCard>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="bg-primary-900 py-12">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 text-white sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-          <div>
-            <h2 className="text-2xl font-bold">Ready to plan the next chess step?</h2>
-            <p className="mt-2 text-sm text-primary-50/75">Bring a goal, a game, or a class request.</p>
+      <section className="py-20 sm:py-24">
+        <Reveal className={sectionClass}>
+          <div className="rounded-3xl bg-primary-900 px-6 py-14 text-center text-white sm:px-12">
+            <h2 className="text-3xl font-bold tracking-tight sm:text-5xl">Book your free demo.</h2>
+            <p className="mx-auto mt-4 max-w-md text-base leading-7 text-white/75">
+              Bring a goal, a game or a question. We will suggest the next step.
+            </p>
+            <button type="button" onClick={openDemo} className="landing-button-secondary mt-8">
+              Book free demo
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <p className="mt-5 text-sm text-white/60">
+              or email{' '}
+              <a href={`mailto:${SITE_CONTACT.email}`} className="font-semibold text-gold-200 hover:underline">
+                {SITE_CONTACT.email}
+              </a>
+            </p>
           </div>
-          <a href="#coaching-contact">
-            <Button size="lg" className="w-full bg-gold-400 text-primary-900 hover:bg-gold-300 sm:w-auto">
-              Request Coaching
-              <Trophy className="ml-2 h-4 w-4" />
-            </Button>
-          </a>
+        </Reveal>
+      </section>
+
+      <section id="faq" className="scroll-mt-10 pb-20 sm:pb-24">
+        <div className="mx-auto max-w-4xl px-5 sm:px-8">
+          <Reveal className="text-center">
+            <p className={eyebrowClass}>FAQ</p>
+            <h2 className={headingClass}>Questions, answered.</h2>
+          </Reveal>
+          <Reveal className="mt-10 border-t border-black/[0.08]">
+            {FAQS.map((faq) => (
+              <details key={faq.question} className="landing-faq border-b border-black/[0.08]">
+                <summary className="flex cursor-pointer items-center justify-between gap-4 py-5 text-base font-semibold sm:text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-500">
+                  {faq.question}
+                  <Plus className="h-5 w-5 flex-shrink-0 text-primary-700 transition-transform duration-200" />
+                </summary>
+                <p className="pb-5 pr-9 text-base leading-7 text-gray-600">{faq.answer}</p>
+              </details>
+            ))}
+          </Reveal>
         </div>
       </section>
+
+      <PhotoJourney
+        active={photo}
+        onSelect={(index) => { setPhoto(index); setPlaying(false); }}
+        heroRef={heroSlotRef}
+        storyRef={storyRef}
+        stageRef={stageRef}
+        storySlotRef={storySlotRef}
+        gridRef={gridRef}
+      />
+      <LandingFooter onBookDemo={openDemo} />
+      <DemoRequestModal open={isDemoOpen} onOpenChange={handleDemoOpenChange} />
     </div>
   );
 };

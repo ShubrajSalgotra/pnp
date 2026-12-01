@@ -1,0 +1,38 @@
+.auth-google-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border: 1px solid #d1d5db;
+  border-radius: 9999px;
+  background: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+
+.auth-google-button:hover {
+  border-color: #9ca3af;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(15, 23, 20, 0.1);
+}
+
+.auth-google-button:disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.auth-google-button:focus-visible {
+  outline: 2px solid #c99012;
+  outline-offset: 3px;
+}
+
+.dark .auth-google-button {
+  border-color: #475569;
+  background: #1e293b;
+  color: #f1f5f9;
+}
+

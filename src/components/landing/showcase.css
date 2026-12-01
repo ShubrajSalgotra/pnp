@@ -1,0 +1,142 @@
+/* Card sizes inside follow the card's own width, so a flying card matches its grid slot exactly. */
+.photo-card {
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid rgba(201, 144, 18, 0.65);
+  border-radius: 1rem;
+  background: #123826;
+  box-shadow: 0 18px 36px rgba(18, 56, 38, 0.22);
+}
+
+.photo-card-image {
+  aspect-ratio: 4 / 5;
+  margin: 2cqw 2cqw 0;
+  overflow: hidden;
+  border-radius: 3cqw;
+  background: #fbf1e3;
+}
+
+.photo-card-image img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+
+.photo-card-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 3cqw 4cqw;
+  color: #fff;
+}
+
+.photo-card-caption span {
+  min-width: 0;
+}
+
+.photo-card-caption strong,
+.photo-card-caption small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+
+.photo-card-caption strong {
+  font-size: 5.4cqw;
+}
+
+.photo-card-caption small {
+  font-size: 4.2cqw;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.photo-card-caption svg {
+  height: 7cqw;
+  width: 7cqw;
+  flex-shrink: 0;
+  color: #f8cc47;
+}
+
+.photo-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30; /* under the navbar and the popup */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.photo-flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+  cursor: pointer;
+  opacity: 0;
+  will-change: transform;
+}
+
+/* Grid cards stay invisible until the flying cards arrive on top of them */
+.photo-grid > * {
+  opacity: 0;
+}
+
+.photo-grid.is-landed > * {
+  opacity: 1;
+}
+
+.showcase-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.showcase-controls button {
+  display: inline-flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(15, 23, 20, 0.12);
+  border-radius: 9999px;
+  background: #fff;
+  color: #17462f;
+}
+
+.showcase-controls button:focus-visible {
+  outline: 2px solid #c99012;
+  outline-offset: 2px;
+}
+
+.showcase-controls svg {
+  height: 1rem;
+  width: 1rem;
+}
+
+.showcase-glow {
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(76, 168, 112, 0.2), transparent 70%);
+}
+
+.photo-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  /* card width follows the screen height so both rows fit under the heading */
+  grid-auto-columns: clamp(8.5rem, calc((100vh - 17rem) * 0.38), 13rem);
+  justify-content: safe center;
+  gap: 1rem;
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem 1.5rem;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 640px) {
+  .photo-grid {
+    grid-auto-columns: 40vw;
+    gap: 0.75rem;
+  }
+}
