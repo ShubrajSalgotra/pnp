@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { useBoardStyle } from '../components/chess/boardStyle';
 import { Chessboard } from 'react-chessboard';
 
 interface PositionDisplayProps {
@@ -18,6 +19,7 @@ const PositionDisplay: React.FC<PositionDisplayProps> = ({
   fromSquare,
   toSquare
 }) => {
+  const boardStyle = useBoardStyle();
   useEffect(() => {
     console.log('PositionDisplay mounted with FEN:', fen);
     console.log('Title:', title);
@@ -55,6 +57,7 @@ const PositionDisplay: React.FC<PositionDisplayProps> = ({
       >
         <Chessboard
           options={{
+            ...boardStyle.options,
             position: fen,
             boardOrientation: 'white',
             allowDragging: false,

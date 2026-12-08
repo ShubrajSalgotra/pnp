@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  ChevronDown,
+  BookOpen,
+  LayoutDashboard,
+  Swords,
   Crown,
   LogOut,
   Menu,
+  Puzzle,
   User,
   X
 } from 'lucide-react';
@@ -34,13 +37,11 @@ const Navbar: React.FC = () => {
   };
 
   const navigation = [
-  { name: "Dashboard", href: "/dashboard" },
-  { name: "Analyze", href: "/analyze" },
-  { name: "Practice", href: "/practice" },
-  { name: "Puzzles", href: "/puzzles" },
-  { name: "Leaderboard", href: "/leaderboard" },
-  // { name: "Study", href: "/study" },
-];
+    { name: 'Learn', href: '/learn' },
+    { name: 'Practice', href: '/practice-hub' },
+    { name: 'Puzzles', href: '/practice' },
+    { name: 'Study', href: '/study' },
+  ];
 
   const coachNavigation = [
     { name: 'Coach Tools', href: '/coach' },
@@ -58,8 +59,9 @@ const Navbar: React.FC = () => {
   };
 
   return (
+    <>
     <nav
-      className={`pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-4 ${['/', '/login', '/register', '/learn'].includes(location.pathname) ? "font-['Manrope']" : ''}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-4 ${['/', '/login', '/register', '/learn', '/practice-hub'].includes(location.pathname) ? "font-['Manrope']" : ''}`}
     >
       <div className="pointer-events-auto mx-auto w-full max-w-4xl">
         <div className="rounded-full border border-slate-200 bg-white/90 px-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/80">
@@ -76,9 +78,17 @@ const Navbar: React.FC = () => {
             </Link>
 
             {currentUser && (
-              <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 sm:flex">
+              <div className="hidden min-w-0 flex-1 items-center justify-center gap-7 sm:flex">
                 {navigation.map((item) => (
-                  <Link key={item.name} to={item.href} className={getNavClassName(item.href)}>
+                  <Link
+                    key={item.name}
+                    to={item.href}
+                    className={`relative py-1 text-sm font-semibold transition after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-primary-700 after:transition-transform after:duration-200 ${
+                      location.pathname === item.href
+                        ? 'text-primary-800 after:scale-x-100 dark:text-white'
+                        : 'text-slate-600 after:scale-x-0 hover:text-slate-900 hover:after:scale-x-100 dark:text-white/75 dark:hover:text-white'
+                    }`}
+                  >
                     {item.name}
                   </Link>
                 ))}
@@ -91,29 +101,57 @@ const Navbar: React.FC = () => {
             )}
 
             <div className="flex shrink-0 items-center justify-end gap-2">
+              {!currentUser && (
+                <Link
+                  to="/#book-demo"
+                  className="inline-flex items-center rounded-full bg-primary-800 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-primary-900 sm:hidden"
+                >
+                  Book Free Demo
+                </Link>
+              )}
               {currentUser ? (
                 <div className="relative hidden sm:block">
                   <button
                     type="button"
                     onClick={() => setIsProfileOpen(!isProfileOpen)}
-                    className="flex items-center gap-2 rounded-full border border-slate-200 bg-transparent py-1 pl-1 pr-2.5 text-sm text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200 dark:border-white/25 dark:text-white dark:hover:bg-white/10 dark:focus:ring-white/30"
+                    aria-label="Open your dashboard menu"
+                    title="Dashboard"
+                    className="flex h-10 w-10 items-center justify-center rounded-full ring-2 ring-primary-600/40 transition hover:ring-primary-600 focus:outline-none focus:ring-primary-700"
                   >
                     {currentUser.avatarUrl ? (
                       <img
                         src={currentUser.avatarUrl}
                         alt=""
-                        className="h-7 w-7 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/20"
+                        className="h-9 w-9 rounded-full object-cover"
                       />
                     ) : (
-                      <DefaultAvatar className="h-7 w-7" />
+                      <DefaultAvatar className="h-9 w-9" />
                     )}
-                    <span className="max-w-[7.5rem] truncate font-medium">{currentUser.displayName}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-white/70" />
                   </button>
 
                   {isProfileOpen && (
                     <div className="absolute right-0 z-50 mt-3 w-56 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl shadow-black/5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/95 dark:shadow-black/40">
                       <div className="space-y-1">
+                        <div className="border-b border-slate-100 px-3 pb-2 pt-1 dark:border-white/10">
+                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{currentUser.displayName}</p>
+                          <p className="truncate text-xs text-slate-500 dark:text-white/60">{currentUser.email}</p>
+                        </div>
+                        <Link
+                          to="/dashboard"
+                          className="flex items-center rounded-xl px-3 py-2 text-sm font-semibold text-primary-800 hover:bg-primary-50 dark:text-primary-200 dark:hover:bg-white/10"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          Dashboard
+                        </Link>
+                        <Link
+                          to="/analyze"
+                          className="flex items-center rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-white/85 dark:hover:bg-white/10"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <Swords className="mr-2 h-4 w-4" />
+                          Opponent prep
+                        </Link>
                         {currentUser.isPremium && (
                           <div className="mb-1 flex items-center gap-1 rounded-xl bg-gold-100/15 px-3 py-2 text-xs font-semibold text-gold-600 dark:text-gold-200">
                             <Crown className="h-3 w-3" />
@@ -152,9 +190,22 @@ const Navbar: React.FC = () => {
                 </div>
               ) : (
                 <div className="hidden items-center gap-2 sm:flex">
-                  <Link to="/learn" className={getNavClassName('/learn')}>
-                    Learn
-                  </Link>
+                  {[
+                    { name: 'Learn', href: '/learn' },
+                    { name: 'Practice', href: '/practice-hub' }
+                  ].map((item) => (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={`relative mr-4 py-1 text-sm font-semibold transition after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-primary-700 after:transition-transform after:duration-200 ${
+                        location.pathname === item.href
+                          ? 'text-primary-800 after:scale-x-100 dark:text-white'
+                          : 'text-slate-600 after:scale-x-0 hover:text-slate-900 hover:after:scale-x-100 dark:text-white/75 dark:hover:text-white'
+                      }`}
+                    >
+                      {item.name}
+                    </Link>
+                  ))}
                   <Link
                     to="/login"
                     className="inline-flex items-center rounded-full border border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 dark:border-white/30 dark:text-white dark:hover:bg-white/10"
@@ -175,7 +226,7 @@ const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200 dark:border-white/25 dark:text-white dark:hover:bg-white/10 dark:focus:ring-white/30 sm:hidden"
+                className={`${currentUser ? 'inline-flex' : 'hidden'} h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200 dark:border-white/25 dark:text-white dark:hover:bg-white/10 dark:focus:ring-white/30 sm:hidden`}
                 aria-label="Toggle navigation"
               >
                 {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -189,7 +240,7 @@ const Navbar: React.FC = () => {
             <div className="space-y-1">
               {currentUser ? (
                 <>
-                  {navigation.map((item) => (
+                  {[{ name: 'Dashboard', href: '/dashboard' }, ...navigation, { name: 'Opponent prep', href: '/analyze' }].map((item) => (
                     <Link
                       key={item.name}
                       to={item.href}
@@ -253,38 +304,38 @@ const Navbar: React.FC = () => {
                     </div>
                   </div>
                 </>
-              ) : (
-                <div className="space-y-3">
-                  {isLandingPage && (
-                    <Link
-                      to="/#book-demo"
-                      className="block rounded-full bg-primary-800 px-4 py-3 text-center text-base font-semibold text-white hover:bg-primary-900"
-                      onClick={() => setIsMenuOpen(false)}
-                    >
-                      Book Free Demo
-                    </Link>
-                  )}
-                  <Link
-                    to="/learn"
-                    className="block rounded-full border border-slate-200 px-4 py-3 text-center text-base font-semibold text-slate-900 hover:bg-slate-50 dark:border-white/25 dark:text-white dark:hover:bg-white/10"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    Learn
-                  </Link>
-                  <Link
-                    to="/login"
-                    className="block rounded-full bg-slate-900 px-4 py-3 text-center text-base font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    Login
-                  </Link>
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
         )}
       </div>
     </nav>
+      {!currentUser && (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] font-['Manrope'] backdrop-blur-xl sm:hidden"
+          aria-label="Main"
+        >
+          {[
+            { name: 'Learn', href: '/learn', icon: BookOpen },
+            { name: 'Practice', href: '/practice-hub', icon: Puzzle },
+            { name: 'Login', href: '/login', icon: User }
+          ].map((item) => {
+            const active = location.pathname === item.href || (item.href === '/login' && location.pathname === '/register');
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center gap-0.5 py-2 text-xs font-semibold transition ${active ? 'text-primary-800' : 'text-slate-500'}`}
+              >
+                <item.icon className="h-5 w-5" />
+                {item.name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </>
   );
 };
 

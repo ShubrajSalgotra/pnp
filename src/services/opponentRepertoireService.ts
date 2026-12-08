@@ -15,6 +15,8 @@ export async function fetchFullOpponentOpeningBook(
     platform,
     username,
     allGames: true,
+    // Recent games show how the opponent plays now, and keep the import quick.
+    sinceMonths: 6,
     onProgress,
   });
 

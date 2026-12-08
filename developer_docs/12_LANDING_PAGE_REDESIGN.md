@@ -50,3 +50,8 @@ real email delivery was not exercised.
 ## Update: 15 achievement photos
 - Photos live in `public/achievements/new/`; add one line per photo to `ACHIEVEMENTS` in `landingContent.ts`.
 - The achievements grid is two rows that scroll sideways. It drifts on its own, pauses for 3 s on interaction, and stays still with reduced motion.
+
+## Booking assistant (Dec 2026)
+- `components/chat/` replaces the floating WhatsApp button. Scripted bot, shown only when signed out.
+- Answers only "first 30-minute demo class is free" and how to reach a coach.
+- "Confirm on WhatsApp" opens WhatsApp with the details and also emails them to Pawnsposes@gmail.com via FormSubmit.

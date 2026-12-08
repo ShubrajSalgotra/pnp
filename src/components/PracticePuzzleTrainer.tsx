@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buzz, celebrate } from '../utils/puzzleFx';
 import { Chess, type Move, type Square } from 'chess.js';
 import type { Arrow } from 'react-chessboard';
 import { auth } from '../services/firebase';
@@ -8,17 +9,11 @@ import type { PracticePuzzle } from '../types/practice';
 import { ChessboardView, type ChessArrow } from './chess/ChessboardView';
 import { useChessSounds } from '../hooks/useChessSounds';
 import {
-  ArrowLeft,
   BarChart3,
-  Check,
   CheckCircle2,
-  ChevronDown,
   Clock3,
-  Coins,
   CircleX,
   Lightbulb,
-  Lock,
-  Palette,
   ScanSearch,
   Undo2,
   X,
@@ -166,7 +161,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     return 25; // Default starter coins
   });
 
-  const [selectedTheme, setSelectedTheme] = useState<BoardThemeId>(() => {
+  const [selectedTheme] = useState<BoardThemeId>(() => {
     try {
       const saved = localStorage.getItem('pnp_board_theme');
       if (saved && ['purple', 'classic', 'forest', 'wood', 'gold'].includes(saved)) {
@@ -178,58 +173,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     return 'purple';
   });
 
-  const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
-
-  // Milestone progression for board unlocks (400, 600, 800)
-  const { nextMilestone, nextThemeName, progressPercent } = useMemo(() => {
-    if (totalCoins < 400) {
-      const pct = Math.min(100, Math.max(5, Math.round((totalCoins / 400) * 100)));
-      return {
-        nextMilestone: 400,
-        nextThemeName: 'Emerald Forest',
-        progressPercent: pct,
-      };
-    } else if (totalCoins < 600) {
-      const pct = Math.min(100, Math.max(5, Math.round(((totalCoins - 400) / 200) * 100)));
-      return {
-        nextMilestone: 600,
-        nextThemeName: 'Master Walnut',
-        progressPercent: pct,
-      };
-    } else if (totalCoins < 800) {
-      const pct = Math.min(100, Math.max(5, Math.round(((totalCoins - 600) / 200) * 100)));
-      return {
-        nextMilestone: 800,
-        nextThemeName: 'Obsidian Gold',
-        progressPercent: pct,
-      };
-    } else {
-      return {
-        nextMilestone: 800,
-        nextThemeName: 'All Themes Unlocked',
-        progressPercent: 100,
-      };
-    }
-  }, [totalCoins]);
-
-  const currentThemeObj = useMemo(() => {
-    return AVAILABLE_BOARD_THEMES.find((t) => t.id === selectedTheme) || AVAILABLE_BOARD_THEMES[0];
-  }, [selectedTheme]);
-
-  const handleEquipTheme = (themeId: BoardThemeId) => {
-    const target = AVAILABLE_BOARD_THEMES.find((t) => t.id === themeId);
-    if (!target) return;
-    if (totalCoins < target.requiredCoins) {
-      return;
-    }
-    setSelectedTheme(themeId);
-    try {
-      localStorage.setItem('pnp_board_theme', themeId);
-    } catch {
-      // ignore
-    }
-  };
-
   const opponentTimerRef = useRef<number | null>(null);
   const resultSavedRef = useRef(false);
   const completedRewardedRef = useRef(false);
@@ -237,6 +180,9 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const positionAnalysisRequestIdRef = useRef(0);
   const moveHistoryRef = useRef<PuzzleMoveSnapshot[]>([]);
   const [moveHistoryLength, setMoveHistoryLength] = useState(0);
+  const [practiceStreak, setPracticeStreak] = useState(0);
+  const boardWrapRef = useRef<HTMLDivElement>(null);
+  const celebratedRef = useRef<string | null>(null);
 
   // Load user streak and points from Firestore
   useEffect(() => {
@@ -247,6 +193,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         const stats = await getPracticeStats(user.uid);
         if (typeof stats.points === 'number' && stats.points > 0) {
           setTotalCoins(stats.points);
+          setPracticeStreak(stats.currentStreak || 0);
           try {
             localStorage.setItem('pnp_practice_coins', stats.points.toString());
             localStorage.setItem('pnp_practice_xp', stats.points.toString());
@@ -978,25 +925,33 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       ? null
       : `${Math.floor(timeRemainingSeconds / 60)}:${String(timeRemainingSeconds % 60).padStart(2, '0')}`;
 
-  return (
-    <div className="mx-auto w-full max-w-5xl py-2 sm:py-4">
-      {/* Back button link */}
-      <div className="mb-4 flex items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/10 transition shadow-xs cursor-pointer"
-          title="Back to menu"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-      </div>
+  // Wrong move: shake and buzz. Solved: confetti and coins flying to the counter.
+  useEffect(() => {
+    if (wrongMoveSignal > 0) buzz(boardWrapRef.current);
+  }, [wrongMoveSignal]);
+  useEffect(() => {
+    if (!isCompleted || isTimedOut || celebratedRef.current === puzzle.puzzleId) return;
+    celebratedRef.current = puzzle.puzzleId;
+    setPracticeStreak((value) => (wrongAttempts === 0 ? value + 1 : value));
+    celebrate(boardWrapRef.current, pointsEarned ?? 10);
+    // pointsEarned arrives later from the server; the first value is enough for the effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCompleted, isTimedOut, puzzle.puzzleId]);
 
+  const analysisFen = game.fen();
+  useEffect(() => {
+    if (!isAnalysisMode) return;
+    const timer = window.setTimeout(() => void runEngineAnalysis(new Chess(analysisFen)), 350);
+    return () => window.clearTimeout(timer);
+  }, [analysisFen, isAnalysisMode, runEngineAnalysis]);
+
+  return (
+    <div className="mx-auto w-full max-w-6xl">
       {/* Main Grid: Prominent Board on Left, Minimalist Card on Right */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left: The Chessboard */}
         <div className="lg:col-span-8 xl:col-span-8">
-          <div className="relative">
+          <div className="relative" ref={boardWrapRef}>
             <ChessboardView
               fen={game.fen()}
               boardOrientation={boardOrientation}
@@ -1018,6 +973,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
               showNotation={true}
               showExternalCoordinates={false}
               theme={selectedTheme}
+              className="lg:max-w-[min(680px,calc(100vh-11rem))]"
             />
             {wrongMoveSignal > 0 && (
               <div
@@ -1031,16 +987,37 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
 
         {/* Right: Minimalist Controls, Coin Card & Theme Unlocker */}
         <div className="lg:col-span-4 xl:col-span-4 space-y-4 pt-1">
-          <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-[#1e2025] dark:text-white/65">
-            Click a piece, then click its destination to move. Right-click and drag to draw an analysis arrow; a normal click clears arrows.
-            {selectedTimerSeconds !== null && !isTimerRunning && !isTimedOut && (
-              <span className="ml-1">The timer starts with your first move.</span>
-            )}
-            {drawnLineArrows.length > 0 && (
-              <span className="ml-1 font-semibold text-slate-800 dark:text-white">
-                {drawnLineArrows.length} {drawnLineArrows.length === 1 ? 'move' : 'moves'} drawn
-              </span>
-            )}
+          {/* Who moves, and the numbers that matter */}
+          <div className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${puzzle.toMove !== 'black' ? 'bg-white ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/15' : 'bg-slate-900 text-white dark:bg-black'}`}>
+            <span className={`h-6 w-6 shrink-0 rounded-full ${puzzle.toMove !== 'black' ? 'border-2 border-slate-300 bg-white' : 'border-2 border-white/30 bg-slate-950'}`} />
+            <div>
+              <p className="text-base font-bold">{puzzle.toMove !== 'black' ? 'White' : 'Black'} to move</p>
+              <p className={`text-xs ${puzzle.toMove !== 'black' ? 'text-slate-500 dark:text-white/60' : 'text-white/60'}`}>
+                {isCompleted ? 'Solved. Play on to explore with the engine.' : 'Find the best move. Right-click and drag to draw arrows.'}
+              </p>
+            </div>
+            <span
+              data-coin-target
+              title="Your coins"
+              className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold tabular-nums text-amber-800 ring-1 ring-amber-300"
+            >
+              <span aria-hidden="true">🪙</span>
+              {totalCoins}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white text-center dark:divide-white/10 dark:border-white/10 dark:bg-white/5">
+            <div className="px-2 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Rating</p>
+              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{puzzle.estRating}</p>
+            </div>
+            <div className="px-2 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Streak</p>
+              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-orange-600">🔥 {practiceStreak}</p>
+            </div>
+            <div className="px-2 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Reward</p>
+              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">+{pointsEarned ?? 10}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[#1e2025]">
@@ -1225,7 +1202,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                     Analysis mode
                   </p>
                   <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-100/70">
-                    Play either side on the board to explore variations.
+                    Play any move for either side. The engine updates on its own.
                   </p>
                 </div>
                 <button
@@ -1278,162 +1255,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
             </div>
           )}
 
-          {/* Coin Card with Milestones towards Board Unlocks */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 text-slate-900 shadow-sm space-y-3 dark:border-white/10 dark:bg-[#1e2025] dark:text-white">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-white/90">
-                <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-extrabold">
-                  <Coins className="h-4 w-4 text-amber-500" />
-                  <span>Coins</span>
-                </span>
-                {isCompleted && (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-extrabold text-xs animate-in zoom-in-75 duration-300">
-                    +{pointsEarned ?? 10} 🪙
-                  </span>
-                )}
-              </div>
-
-              {/* Total Coin Badge */}
-              <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300/80 dark:bg-black/50 dark:border-white/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 dark:text-amber-300 shadow-xs">
-                <span>🪙</span>
-                <span className="tabular-nums font-mono">{totalCoins}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-white/5">
-              <span className="font-semibold text-slate-600 dark:text-white/65">Puzzle rating</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {puzzle.estRating}
-              </span>
-            </div>
-
-            {/* Glowing Emerald-Gold Progress Bar toward Next Board Unlock */}
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#12281a] p-0.5 border border-slate-200/60 dark:border-transparent">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 shadow-[0_0_12px_rgba(16,185,129,0.7)] transition-all duration-700 ease-out"
-                style={{
-                  width: `${progressPercent}%`,
-                }}
-              />
-            </div>
-
-            {/* Bottom Range: Current coins & Next milestone */}
-            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-white/60 pt-0.5">
-              <span className="transition-all duration-300 text-slate-900 dark:text-white font-bold">
-                {totalCoins} 🪙
-              </span>
-              <span className="text-right">
-                {totalCoins < 800 ? (
-                  <>
-                    Next unlock: <strong className="text-emerald-600 dark:text-emerald-400">{nextMilestone} 🪙</strong> ({nextThemeName})
-                  </>
-                ) : (
-                  <span className="text-amber-600 dark:text-amber-300 font-bold">All Boards Unlocked! 🏆</span>
-                )}
-              </span>
-            </div>
-          </div>
-
-          {/* Board Themes Unlock & Equip Selector */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 text-slate-900 shadow-sm dark:border-white/10 dark:bg-[#1e2025] dark:text-white space-y-3">
-            <button
-              type="button"
-              onClick={() => setIsThemePickerOpen((prev) => !prev)}
-              className="flex w-full items-center justify-between cursor-pointer text-left outline-none group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-white/10 dark:text-emerald-400">
-                  <Palette className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-white/90">
-                      Board Themes
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.2 text-[10px] font-bold text-slate-600 dark:bg-white/10 dark:text-white/70">
-                      {AVAILABLE_BOARD_THEMES.filter((t) => totalCoins >= t.requiredCoins).length}/{AVAILABLE_BOARD_THEMES.length}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-white/60">
-                    Active: <strong className="text-primary-700 dark:text-emerald-400 font-semibold">{currentThemeObj.name}</strong>
-                  </p>
-                </div>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 text-slate-400 dark:text-white/50 transition-transform duration-200 ${
-                  isThemePickerOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {/* List of Board Themes with 400, 600, 800 Unlock Milestones */}
-            {isThemePickerOpen && (
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-white/10 animate-in fade-in duration-200">
-                {AVAILABLE_BOARD_THEMES.map((item) => {
-                  const isUnlocked = totalCoins >= item.requiredCoins;
-                  const isActive = selectedTheme === item.id;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                        isActive
-                          ? 'border-emerald-500/50 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-500/40'
-                          : isUnlocked
-                          ? 'border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/80 dark:border-white/5 dark:bg-white/5 dark:hover:bg-white/10'
-                          : 'border-dashed border-slate-200 bg-slate-50/30 dark:border-white/5 dark:bg-white/[0.02] opacity-75'
-                      }`}
-                    >
-                      {/* Theme Preview & Name */}
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {/* 2x2 board color preview swatch */}
-                        <div className="grid grid-cols-2 h-7 w-7 rounded-lg overflow-hidden shrink-0 border border-black/10 dark:border-white/20 shadow-xs">
-                          <div style={{ backgroundColor: item.lightColor }} />
-                          <div style={{ backgroundColor: item.darkColor }} />
-                          <div style={{ backgroundColor: item.darkColor }} />
-                          <div style={{ backgroundColor: item.lightColor }} />
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {item.name}
-                          </p>
-                          <p className="text-[10px] text-slate-500 dark:text-white/60 truncate">
-                            {isUnlocked
-                              ? item.subtitle
-                              : `Unlocks at ${item.requiredCoins} 🪙 (need ${item.requiredCoins - totalCoins} more)`}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Action: Active / Equip / Locked */}
-                      <div className="shrink-0 ml-2">
-                        {isActive ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold shadow-xs">
-                            <Check className="h-3 w-3" />
-                            Active
-                          </span>
-                        ) : isUnlocked ? (
-                          <button
-                            type="button"
-                            onClick={() => handleEquipTheme(item.id)}
-                            className="inline-flex items-center rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-white/15 dark:hover:bg-white/25 px-2.5 py-1 text-[11px] font-bold cursor-pointer transition shadow-xs"
-                          >
-                            Equip
-                          </button>
-                        ) : (
-                          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 dark:bg-black/40 px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-white/40">
-                            <Lock className="h-3 w-3" />
-                            <span>{item.requiredCoins} 🪙</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

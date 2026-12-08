@@ -148,7 +148,20 @@ class ProfileAnalysisService {
     }
   }
 
+  /** Profiles already loaded in this tab, so moving between pages does not refetch them. */
+  private profileCache = new Map<string, { at: number; value: Promise<PlayerAnalysisProfile | null> }>();
+
   async loadProfile(userId?: string): Promise<PlayerAnalysisProfile | null> {
+    if (!userId) return null;
+    const cached = this.profileCache.get(userId);
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.value;
+    const value = this.loadProfileFresh(userId);
+    this.profileCache.set(userId, { at: Date.now(), value });
+    value.catch(() => this.profileCache.delete(userId));
+    return value;
+  }
+
+  private async loadProfileFresh(userId?: string): Promise<PlayerAnalysisProfile | null> {
     if (!userId) return null;
 
     try {
@@ -196,6 +209,7 @@ class ProfileAnalysisService {
   }
 
   async saveProfile(profile: PlayerAnalysisProfile) {
+    this.profileCache.set(profile.userId, { at: Date.now(), value: Promise.resolve(profile) });
     try {
       localStorage.setItem(this.storageKey(profile.userId), JSON.stringify(profile));
     } catch (cacheError) {

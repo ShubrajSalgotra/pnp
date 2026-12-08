@@ -13,7 +13,7 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = 'pawnsposes-theme';
-const PUBLIC_PATHS = ['/', '/login', '/register', '/learn'];
+const PUBLIC_PATHS = ['/', '/login', '/register', '/learn', '/practice-hub'];
 
 /** Pages seen before login are light from the very first paint. */
 const startsLight = () =>

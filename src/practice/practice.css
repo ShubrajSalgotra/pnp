@@ -1,0 +1,101 @@
+/* Practice page. Reuses the learn styles (.ppai) and adds the filters. */
+.ppai.pr-page {
+  padding-top: 16px;
+}
+.ppai .pr-filter {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  max-width: 360px;
+}
+.ppai .pr-filter select {
+  height: 44px;
+}
+.ppai .pr-bands {
+  margin-bottom: 4px;
+}
+.ppai .pr-page .pp-bottom {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.ppai .pr-credit a {
+  color: var(--pp-forest-2);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .ppai .pr-filter {
+    max-width: none;
+  }
+  .ppai .pr-bands {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ppai .pr-bands .pp-chip {
+    flex: none;
+  }
+}
+
+.ppai .pr-engine {
+  border: 1px solid var(--pp-line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.ppai .pr-engine .pp-note {
+  margin-top: 6px;
+}
+.ppai .pr-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ppai .pr-engine-score {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ppai .pr-evalbar {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: #1c1b19;
+  overflow: hidden;
+}
+.ppai .pr-evalbar i {
+  display: block;
+  height: 100%;
+  background: #f4f1e8;
+  transition: width 0.3s;
+}
+
+.ppai .pr-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  padding: 8px 16px 8px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.ppai .pr-turn i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.ppai .pr-turn.w {
+  background: #fff;
+  border: 1.5px solid var(--pp-line);
+}
+.ppai .pr-turn.w i {
+  background: #fff;
+  border: 2px solid #c9cfcb;
+}
+.ppai .pr-turn.b {
+  background: #14211a;
+  color: #fff;
+}
+.ppai .pr-turn.b i {
+  background: #000;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}

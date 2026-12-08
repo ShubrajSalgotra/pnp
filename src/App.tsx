@@ -4,7 +4,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Navbar from './components/Navbar';
 import UserPrefsSync from './components/UserPrefsSync';
-import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
+import PageMeta from './components/PageMeta';
+import ChatAssistant from './components/chat/ChatAssistant';
 import { AppLayout } from './components/layout/AppLayout';
 
 // Keep the lightest entry routes eager for first paint.
@@ -14,12 +15,12 @@ import RegisterPage from './pages/RegisterPage';
 
 // Code-split pages for performance
 const LearnPage = lazy(() => import('./pages/LearnPage'));
+const PracticeHubPage = lazy(() => import('./pages/PracticeHubPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const GameAnalysisPage = lazy(() => import('./pages/GameAnalysisPage'));
 const OpponentPracticePage = lazy(() => import('./pages/OpponentPracticePage'));
 const GameReviewPage = lazy(() => import('./pages/GameReviewPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const PremiumPage = lazy(() => import('./pages/PremiumPage'));
 const PracticePage = lazy(() => import('./pages/PracticePage'));
@@ -59,8 +60,8 @@ const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const isLandingPage = location.pathname === '/';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-  const isLearnPage = location.pathname === '/learn';
-  const isPublicView = !currentUser || isLandingPage || isAuthPage || isLearnPage;
+  const isOpenPage = location.pathname === '/learn' || location.pathname === '/practice-hub';
+  const isPublicView = !currentUser || isLandingPage || isAuthPage || isOpenPage;
 
   // The landing and sign-in pages are always light; the saved theme applies after login.
   const { setForceLight } = useTheme();
@@ -70,16 +71,17 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="app-canvas min-h-screen">
+      <PageMeta />
       {/* Show floating top Navbar only on landing & auth pages, or when unauthenticated */}
-      {isPublicView && <Navbar />}
+      <Navbar />
 
       <div
         className={
-          isPublicView
-            ? isLandingPage
-              ? undefined
-              : 'pt-[4.75rem] sm:pt-20'
-            : undefined
+          [
+            !isLandingPage ? 'pt-[4.75rem] sm:pt-20' : '',
+            // Space for the mobile bottom bar
+            !currentUser ? 'pb-16 sm:pb-0' : ''
+          ].join(' ').trim() || undefined
         }
       >
         <Suspense fallback={<RouteFallback />}>
@@ -89,6 +91,7 @@ const AppShell: React.FC = () => {
             <Route path="/board-preview" element={<BoardDesignPreview />} />
             <Route path="/board-preview-3d" element={<Board3DPreview />} />
             <Route path="/learn" element={<LearnPage />} />
+            <Route path="/practice-hub" element={<PracticeHubPage />} />
             <Route
               path="/login"
               element={
@@ -161,14 +164,7 @@ const AppShell: React.FC = () => {
               }
             />
 
-            <Route
-              path="/puzzles"
-              element={
-                <ProtectedRoute>
-                  <PuzzlesPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/puzzles" element={<Navigate to="/practice?tab=games" replace />} />
 
             <Route
               path="/study"
@@ -213,7 +209,7 @@ const AppShell: React.FC = () => {
           </Routes>
         </Suspense>
       </div>
-      <WhatsAppFloatingButton />
+      <ChatAssistant />
     </div>
   );
 };

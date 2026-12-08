@@ -1353,3 +1353,309 @@
   .ppai .pp-split.has-puzzle .pp-card .pp-note { margin-top: 6px; }
   .ppai .pp-split.has-puzzle .pp-bottom .pp-q { font-size: 20px; }
 }
+
+/* ---------- learning path: pick a level, then follow the steps ---------- */
+.ppai .pp-stephead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 20px/1.2 var(--pp-serif);
+  margin: 22px 0 12px;
+}
+.ppai .pp-stepno {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pp-forest);
+  color: #fff;
+  font-size: 14px;
+}
+.ppai .pp-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.ppai .pp-lvcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  background: #fff;
+  border: 1.5px solid var(--pp-line);
+  border-radius: 16px;
+  padding: 16px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.ppai .pp-lvcard:hover {
+  border-color: var(--pp-forest-2);
+  transform: translateY(-2px);
+}
+.ppai .pp-lvcard.on {
+  border-color: var(--pp-forest);
+  background: var(--pp-mint);
+  box-shadow: 0 0 0 3px rgba(31, 90, 61, 0.14);
+}
+.ppai .pp-lvno {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pp-forest-2);
+}
+.ppai .pp-lvcard b {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.ppai .pp-lvcard small {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--pp-muted);
+  min-height: 40px;
+}
+.ppai .pp-lvmeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ppai .pp-lvmeta .pp-tag {
+  margin: 0;
+}
+.ppai .pp-lvcard .pp-prog {
+  margin: 4px 0 0;
+  height: 6px;
+}
+.ppai .pp-lvpanel {
+  background: #fff;
+  border: 1px solid var(--pp-line);
+  border-radius: 20px;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 24px 36px;
+  align-items: start;
+}
+.ppai .pp-lvintro h3 {
+  font: 700 30px/1.15 var(--pp-serif);
+  margin: 6px 0 8px;
+}
+.ppai .pp-lvintro p {
+  font-size: 16px;
+  color: var(--pp-ink);
+}
+.ppai .pp-lvintro .pp-lvhow {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--pp-soft);
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--pp-muted);
+}
+.ppai .pp-road {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+.ppai .pp-rstep {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 14px;
+}
+.ppai .pp-rstep:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 44px;
+  bottom: 0;
+  width: 2px;
+  background: var(--pp-line);
+}
+.ppai .pp-rstep.done:not(:last-child)::before {
+  background: var(--pp-win);
+}
+.ppai .pp-rnum {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pp-soft);
+  border: 2px solid var(--pp-line);
+  font-weight: 800;
+  font-size: 18px;
+  z-index: 1;
+}
+.ppai .pp-rnum .ppi {
+  width: 22px;
+  height: 22px;
+  stroke-width: 3;
+}
+.ppai .pp-rstep.done .pp-rnum {
+  background: var(--pp-win);
+  border-color: var(--pp-win);
+  color: #fff;
+}
+.ppai .pp-rstep.next .pp-rnum {
+  background: var(--pp-gold);
+  border-color: var(--pp-gold);
+  color: #2a1d00;
+}
+.ppai .pp-rstep.started .pp-rnum {
+  background: var(--pp-gold-soft);
+  border-color: var(--pp-gold);
+}
+.ppai .pp-rcard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  background: #fff;
+  border: 1.5px solid var(--pp-line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.ppai .pp-rcard:hover {
+  border-color: var(--pp-forest-2);
+  transform: translateX(3px);
+}
+.ppai .pp-rstep.next .pp-rcard {
+  border-color: var(--pp-gold);
+  box-shadow: 0 0 0 3px var(--pp-gold-soft);
+}
+.ppai .pp-rtext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ppai .pp-rtext b {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.ppai .pp-rtext small {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--pp-muted);
+}
+.ppai .pp-rchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ppai .pp-rchips span {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--pp-soft);
+  color: var(--pp-muted);
+}
+.ppai .pp-rgo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pp-forest);
+}
+.ppai .pp-rgo.g {
+  color: var(--pp-win);
+}
+.ppai .pp-lvpanel .pp-airole {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .ppai .pp-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ppai .pp-lvpanel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .ppai .pp-lvcard small {
+    min-height: 0;
+  }
+}
+@media (max-width: 480px) {
+  .ppai .pp-rgo {
+    display: none;
+  }
+}
+
+/* Coach strip: plain text row, no box or background */
+.ppai .pp-bookbar {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--pp-line);
+  border-radius: 0;
+  box-shadow: none;
+  margin-top: 40px;
+  padding: 22px 0 0;
+}
+.ppai .pp-bookbar b {
+  font: 700 20px/1.3 var(--pp-serif);
+}
+
+/* ---------- learning path: more room at the top ---------- */
+.ppai .pp-topnav { margin-bottom: 22px; }
+.ppai .pp-hero.roomy { margin: 14px 0 30px; }
+.ppai .pp-hero.roomy .pp-lbl { font-size: 12px; }
+.ppai .pp-hero.roomy h1 { font-size: clamp(32px, 4vw, 46px); margin: 10px 0 12px; }
+.ppai .pp-hero.roomy .pp-sub { font-size: 17px; line-height: 1.6; max-width: 46rem; }
+.ppai .pp-path .pp-pathbar { padding: 24px 28px; gap: 20px 24px; margin-bottom: 34px; }
+.ppai .pp-path .pp-pathbar h3 { font-size: 20px; margin: 6px 0 14px; }
+.ppai .pp-path .pp-pathbar .pp-prog { height: 8px; margin: 0; }
+.ppai .pp-path .pp-pathbar .pp-btn { min-height: 46px; padding: 0 22px; font-size: 15px; }
+.ppai .pp-path .pp-stephead { margin: 34px 0 16px; }
+.ppai .pp-path .pp-levels { gap: 16px; }
+.ppai .pp-path .pp-lvcard { padding: 20px; gap: 6px; }
+@media (max-width: 600px) {
+  .ppai .pp-path .pp-pathbar { padding: 18px; }
+  .ppai .pp-hero.roomy .pp-sub { font-size: 15px; }
+}
+
+/* ---------- learning path: heading on the left, a small progress box on the right ---------- */
+.ppai .pp-pathtop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  gap: 20px 40px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.ppai .pp-pathtop .pp-hero.roomy { margin: 0; }
+.ppai .pp-pathtop .pp-hero.roomy h1 { font-size: clamp(30px, 3.4vw, 42px); }
+.ppai .pp-path .pp-pathtop .pp-pathbar {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 0;
+}
+.ppai .pp-path .pp-pathtop .pp-pathbar > div:first-child { flex: none; }
+.ppai .pp-path .pp-pathtop .pp-pathbar h3 { font-size: 15px; margin: 4px 0 10px; }
+.ppai .pp-path .pp-pathtop .pp-pathbar .pp-prog { height: 6px; }
+.ppai .pp-path .pp-pathtop .pp-ctas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ppai .pp-path .pp-pathtop .pp-pathbar .pp-btn { min-height: 40px; padding: 0 16px; font-size: 14px; flex: 1 1 auto; }
+.ppai .pp-path .pp-pathtop + .pp-stephead { margin-top: 22px; }
+@media (max-width: 900px) {
+  .ppai .pp-pathtop { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buzz, celebrate } from '../utils/puzzleFx';
+import type { PuzzleTrainingCategory as StartCategory } from '../types/puzzle';
+import { useBoardStyle } from '../components/chess/boardStyle';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import {
@@ -64,6 +67,8 @@ interface PuzzleTrainerProps {
   username?: string;
   games?: ChessGame[];
   rated?: boolean;
+  /** Open this set straight away instead of showing the set picker. */
+  initialCategory?: StartCategory;
 }
 
 const trainingCategories: Array<{
@@ -97,8 +102,11 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
   platform,
   username,
   games,
-  rated
+  rated,
+  initialCategory
 }) => {
+  const boardStyle = useBoardStyle();
+  const boardBoxRef = useRef<HTMLDivElement>(null);
   const { currentUser } = useAuth();
   const sounds = useChessSounds();
   const chessRef = useRef(new Chess());
@@ -109,7 +117,7 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
   const byCategoryRef = useRef<Partial<Record<PuzzleTrainingCategory, number>>>({});
   const wrongFlashTimerRef = useRef<number | null>(null);
   const replyTimerRef = useRef<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<PuzzleTrainingCategory | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<PuzzleTrainingCategory | null>(initialCategory ?? null);
   const [trainingConfig, setTrainingConfig] = useState<PuzzleTrainingConfig | null>(null);
   const [currentPuzzle, setCurrentPuzzle] = useState<TrainerPuzzle | null>(null);
   const [solutionIndex, setSolutionIndex] = useState(0);
@@ -442,6 +450,7 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
     setSolved(nextSolved);
     setStreak(nextStreak);
     sounds.playSuccess();
+    celebrate(boardBoxRef.current, 0);
 
     const raiseDifficulty =
       !isWeaknessMode && puzzleService.shouldRaiseDifficulty(nextStreak) && trainingConfig;
@@ -580,6 +589,7 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
 
       if (candidateMove !== expectedMove) {
         sounds.playIllegal();
+        buzz(boardBoxRef.current);
         flashWrongSquare(targetSquare);
         setStreak(0);
         persistProgress(solved, 0, selectedCategory, trainingConfig?.targetRating ?? null, {
@@ -1006,7 +1016,7 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
 
   return (
     <div ref={sessionRef} className="scroll-mt-24 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${initialCategory ? 'hidden' : ''}`}>
         <Button type="button" variant="outline" size="sm" onClick={clearSelection} className="cursor-pointer">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Change training
@@ -1025,13 +1035,15 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card className="aurora-subtle">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-display text-xl">
-                <Target className="h-5 w-5" />
-                {activeCategory?.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            {!initialCategory && (
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-display text-xl">
+                  <Target className="h-5 w-5" />
+                  {activeCategory?.title}
+                </CardTitle>
+              </CardHeader>
+            )}
+            <CardContent className={`space-y-3 ${initialCategory ? 'pt-4' : ''}`}>
               <div
                 className={`flex items-center justify-center gap-3 rounded-xl px-4 py-2 text-center text-sm font-medium ${
                   showCelebration || (isSolved && !isExploring)
@@ -1048,11 +1060,12 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
                 <span className="min-w-0 truncate">{status}</span>
               </div>
 
-              <div className="relative mx-auto aspect-square max-w-xl">
+              <div ref={boardBoxRef} className="relative mx-auto aspect-square max-w-xl lg:max-w-[max(20rem,min(42rem,calc(100vh-15rem)))]">
                 <div className="review-chessboard h-full w-full overflow-hidden rounded-sm border border-[#8b5a2b]/70 shadow-elevated">
                   <Chessboard
                     options={{
                       ...boardOptions,
+                      ...boardStyle.options,
                       boardOrientation,
                       arrows: boardArrows,
                     }}

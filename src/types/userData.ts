@@ -5,6 +5,9 @@ export type ThemePreference = 'light' | 'dark';
 
 export interface UserPreferences {
   theme: ThemePreference;
+  /** Board colours and piece set, see components/chess/boardStyle.tsx */
+  boardTheme?: 'forest' | 'walnut' | 'ocean' | 'graphite' | 'mint';
+  pieceSet?: 'signature' | 'classic' | 'geometric' | 'coin';
 }
 
 export interface PuzzleProgress {

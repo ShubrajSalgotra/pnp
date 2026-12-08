@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { cn } from '../../utils/cn';
+import { useBoardStyle } from './boardStyle';
 import { Chessboard, type Arrow } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import {
@@ -67,22 +69,9 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
   autoCheckHighlight = true,
   isLoading = false,
 }) => {
-  // Determine square colors based on theme
-  const { lightColor, darkColor } = useMemo(() => {
-    switch (theme) {
-      case 'purple':
-        return { lightColor: '#9ea4f6', darkColor: '#554de0' };
-      case 'forest':
-        return { lightColor: '#dee7d9', darkColor: '#2d6a4f' };
-      case 'wood':
-        return { lightColor: '#f0d9b5', darkColor: '#b58863' };
-      case 'gold':
-        return { lightColor: '#fef3c7', darkColor: '#854d0e' };
-      case 'classic':
-      default:
-        return { lightColor: '#eeeed2', darkColor: '#769656' };
-    }
-  }, [theme]);
+  // Square colours and pieces follow the board the player chose on the dashboard.
+  const boardStyle = useBoardStyle();
+  const { lightColor, darkColor } = boardStyle;
 
   // Normalize arrows to react-chessboard Arrow[] format
   const normalizedArrows = useMemo((): Arrow[] => {
@@ -272,6 +261,7 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
           allowDrawingArrows,
           clearArrowsOnClick,
           clearArrowsOnPositionChange: true,
+          pieces: boardStyle.options.pieces,
           lightSquareStyle: { backgroundColor: lightColor },
           darkSquareStyle: { backgroundColor: darkColor },
           lightSquareNotationStyle: {
@@ -324,7 +314,7 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
   );
 
   return (
-    <div className={`relative mx-auto w-full select-none max-w-[560px] ${className}`}>
+    <div className={cn('relative mx-auto w-full select-none max-w-[560px]', className)}>
       {showExternalCoordinates ? (
         <div className="flex flex-col items-center w-full">
           <div className="flex items-stretch w-full">

@@ -23,7 +23,7 @@ body:has(.landing-root),
   padding: 0 1.5rem;
   border-radius: 9999px;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   transition: background-color 200ms ease, border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
 }
 
@@ -36,8 +36,8 @@ body:has(.landing-root),
 }
 
 .landing-button-primary {
-  background: #17462f;
-  color: #fff;
+  background: #004020;
+  color: #ffffff;
 }
 
 .landing-button-primary:hover {
