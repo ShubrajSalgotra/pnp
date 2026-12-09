@@ -62,3 +62,17 @@ Progress is saved in the browser only (`localStorage`, `ppai_` keys).
 - Rated puzzles: after the puzzle, Stockfish shows 3 lines with eval; clicking a move plays the line on the board; best move is drawn as an arrow; Back/Forward walk the moves.
 - Board: right-click lights a square red, right-drag draws an arrow, a left click clears the red squares (`ChessboardView`).
 - The sidebar can shrink to icons (saved in `pnp_sidebar_collapsed`).
+
+## Phone taps on boards (Dec 2026)
+- Phones send no `click` after a tap on a react-chessboard board, so tap-to-move never worked there. `hooks/useBoardTouchTap.ts` turns a quick touch into the square click; used by `ChessboardView`, `PuzzleTrainer`, `GameReviewPage` and `OpponentPracticePage`.
+
+## Puzzle board rework (Dec 2026)
+- Every board has a dark frame in the theme colour (`BOARD_FRAME_INSET` in `boardStyle.tsx`) and larger pieces.
+- Rated puzzles: hint and timer icons in the top card, floating hint / wrong move / time-up messages on the board, back and forward under the board (arrow keys too), vertical eval bar and engine lines on the right.
+- Time up no longer opens the engine; it offers "Try again" and "See answer".
+- Drag and drop works on the rated puzzle board and on the Learn / free practice board.
+
+## Update: practice puzzle layout
+- Pieces use `fit` (PawnsposesPiece): one shared scale, each centred in its square, so pawns stay smaller than queens.
+- Rated trainer: board width = min(1180px, 100vh - 5.5rem) beside a 380px panel; the tab switch is passed in as `topSlot`; hint shows in a card in the panel; wrong move shows a small shaking card on the board.
+- Engine analysis: 3 lines at depth 12, each line is one horizontally scrollable row.

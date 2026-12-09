@@ -8,16 +8,7 @@ import { stockfishService } from '../services/stockfishService';
 import type { PracticePuzzle } from '../types/practice';
 import { ChessboardView, type ChessArrow } from './chess/ChessboardView';
 import { useChessSounds } from '../hooks/useChessSounds';
-import {
-  BarChart3,
-  CheckCircle2,
-  Clock3,
-  CircleX,
-  Lightbulb,
-  ScanSearch,
-  Undo2,
-  X,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock3, Lightbulb, RotateCcw } from 'lucide-react';
 
 export type BoardThemeId = 'purple' | 'classic' | 'forest' | 'wood' | 'gold';
 
@@ -80,6 +71,8 @@ interface PracticePuzzleTrainerProps {
   hasNextPuzzle: boolean;
   onBack: () => void;
   onNext: () => void;
+  /** Shown at the top of the right panel (the Practice page puts its tab switch here). */
+  topSlot?: React.ReactNode;
 }
 
 type PuzzleMoveSnapshot = {
@@ -128,6 +121,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   hasNextPuzzle: _hasNextPuzzle,
   onBack,
   onNext,
+  topSlot,
 }) => {
   const { playMove: playSoundMove, playCapture, playCheck, playWrong } = useChessSounds();
 
@@ -146,11 +140,11 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const [hintStage, setHintStage] = useState<0 | 1 | 2>(0); // 0 = none, 1 = text hint, 2 = show move arrow
   const [hintMessage, setHintMessage] = useState('');
   const [moveFeedback, setMoveFeedback] = useState<PuzzleMoveFeedback | null>(null);
-  const [drawnLineArrows, setDrawnLineArrows] = useState<Arrow[]>([]);
+  const [, setDrawnLineArrows] = useState<Arrow[]>([]);
   const [wrongMoveSignal, setWrongMoveSignal] = useState(0);
   const [arrowResetKey, setArrowResetKey] = useState(0);
-  const [isAnalyzingLine, setIsAnalyzingLine] = useState(false);
-  const [lineAnalysisMessage, setLineAnalysisMessage] = useState('');
+  const [, setIsAnalyzingLine] = useState(false);
+  const [, setLineAnalysisMessage] = useState('');
   const [isOpponentThinking, setIsOpponentThinking] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isAnalysisMode, setIsAnalysisMode] = useState(false);
@@ -316,7 +310,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     if (!isTimerRunning || timeRemainingSeconds !== 0) return;
     setIsTimerRunning(false);
     setIsTimedOut(true);
-    setIsAnalysisMode(true);
   }, [isTimerRunning, timeRemainingSeconds]);
 
   useEffect(() => {
@@ -370,7 +363,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setEngineAnalysisMessage('');
 
     try {
-      const candidates = await stockfishService.getCandidateMoves(position.fen(), 14, 3);
+      const candidates = await stockfishService.getCandidateMoves(position.fen(), 12, 3);
       if (requestId !== positionAnalysisRequestIdRef.current) return;
 
       const positionFen = position.fen();
@@ -404,7 +397,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       setEngineRootFen(positionFen);
       setEngineCandidates(formattedCandidates);
       if (formattedCandidates.length === 0) {
-        setEngineAnalysisMessage('The engine found no legal continuations from this position.');
+        setEngineAnalysisMessage(new Chess(positionFen).isCheckmate() ? 'Checkmate. The game is over.' : 'The engine found no legal continuations from this position.');
       }
     } catch (error: unknown) {
       if (requestId !== positionAnalysisRequestIdRef.current) return;
@@ -765,37 +758,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     [invalidateLineAnalysis]
   );
 
-  const handleHintClick = () => {
-    if (isCompleted || isOpponentThinking) return;
-
-    engineRequestIdRef.current += 1;
-    setIsAnalyzingLine(false);
-    setLineAnalysisMessage('');
-
-    if (hintStage === 0) {
-      setHintsUsed((prev) => prev + 1);
-      setHintStage(1);
-      setHintMessage(
-        puzzle.hint1 ||
-          puzzle.hint2 ||
-          `Look for a move starting from ${hintFromSquare?.toUpperCase() || 'the key square'}.`
-      );
-    } else {
-      setHintStage(2);
-      setHintMessage(
-        `The solution starts with ${hintFromSquare?.toUpperCase()} to ${hintToSquare?.toUpperCase()}. Play the move!`
-      );
-    }
-  };
-
-  const handleClearLine = () => {
-    engineRequestIdRef.current += 1;
-    setDrawnLineArrows([]);
-    setArrowResetKey((prev) => prev + 1);
-    setIsAnalyzingLine(false);
-    setLineAnalysisMessage('');
-  };
-
   const hidePreview = () => {
     window.clearTimeout(previewTimerRef.current);
     setPreview(null);
@@ -962,85 +924,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     return arrows;
   }, [engineCandidates, engineRootFen, game, hintFromSquare, hintStage, hintToSquare, isAnalysisMode]);
 
-  const handleAnalyzeLine = async () => {
-    if (isCompleted || isOpponentThinking || isAnalyzingLine) return;
-
-    if (drawnLineArrows.length === 0) {
-      setLineAnalysisMessage('Draw a move line on the board first.');
-      return;
-    }
-
-    const analysisGame = new Chess(game.fen());
-    const lineUci: string[] = [];
-    const lineSan: string[] = [];
-
-    try {
-      drawnLineArrows.forEach(({ startSquare, endSquare }) => {
-        const move = analysisGame.move({
-          from: startSquare as Square,
-          to: endSquare as Square,
-          promotion: 'q',
-        });
-        lineUci.push(`${move.from}${move.to}${move.promotion || ''}`);
-        lineSan.push(move.san);
-      });
-    } catch {
-      setLineAnalysisMessage('That arrow line is not a legal sequence from this position.');
-      return;
-    }
-
-    const requestId = ++engineRequestIdRef.current;
-    const finalFen = analysisGame.fen();
-    setLineAnalysisMessage('');
-    setIsAnalyzingLine(true);
-
-    try {
-      const { evaluation } = await stockfishService.evaluatePosition(finalFen, 12);
-      if (requestId !== engineRequestIdRef.current) return;
-
-      const expectedLine = puzzle.requiredSolutionUci.slice(
-        solutionIndex,
-        solutionIndex + lineUci.length
-      );
-      const followsSolution =
-        expectedLine.length === lineUci.length &&
-        lineUci.every((move, index) => move === expectedLine[index]);
-      let positionEvaluation: string;
-
-      if (Math.abs(evaluation) >= 99000) {
-        const mateIn =
-          evaluation > 0
-            ? Math.max(1, Math.round((100000 - evaluation) / 100))
-            : Math.max(1, Math.round((-100000 - evaluation) / 100));
-        positionEvaluation = `The position leads to mate in ${mateIn} for ${
-          evaluation > 0 ? 'White' : 'Black'
-        }.`;
-      } else if (Math.abs(evaluation) < 25) {
-        positionEvaluation = 'The position is roughly equal.';
-      } else {
-        positionEvaluation = `${evaluation > 0 ? 'White' : 'Black'} is ahead by about ${(
-          Math.abs(evaluation) / 100
-        ).toFixed(1)} pawns after this line.`;
-      }
-
-      setLineAnalysisMessage(
-        `Your line: ${lineSan.join(' ')}. ${
-          followsSolution
-            ? 'It matches the puzzle solution so far.'
-            : 'It does not match the puzzle solution.'
-        } ${positionEvaluation}`
-      );
-    } catch (error: unknown) {
-      if (requestId !== engineRequestIdRef.current) return;
-      console.error('Puzzle line analysis failed:', error);
-      setLineAnalysisMessage('This line could not be analyzed right now. Please try again.');
-    } finally {
-      if (requestId === engineRequestIdRef.current) {
-        setIsAnalyzingLine(false);
-      }
-    }
-  };
-
   // Custom square styles for hints
   const hintSquareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
@@ -1102,59 +985,291 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     return () => window.clearTimeout(timer);
   }, [analysisFen, isAnalysisMode, runEngineAnalysis]);
 
+  // ---------- floating hint / wrong move, time up, drag and drop, keyboard ----------
+  const [hintMenuOpen, setHintMenuOpen] = useState(false);
+  const [wrongToast, setWrongToast] = useState(false);
+
+  useEffect(() => {
+    if (wrongMoveSignal === 0) return;
+    setWrongToast(true);
+    const timer = window.setTimeout(() => setWrongToast(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [wrongMoveSignal]);
+
+  useEffect(() => {
+    if (isTimedOut && !isAnalysisMode) buzz(boardWrapRef.current);
+  }, [isTimedOut, isAnalysisMode]);
+
+  useEffect(() => {
+    if (!hintMenuOpen) return;
+    const close = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest('[data-hint-menu]')) setHintMenuOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [hintMenuOpen]);
+
+  const showHint = () => {
+    if (isCompleted || isOpponentThinking || isTimedOut) return;
+    if (hintStage === 0) setHintsUsed((count) => count + 1);
+    if (hintStage < 2) {
+      setHintStage(1);
+      setHintMessage(
+        puzzle.hint1 ||
+          puzzle.hint2 ||
+          `Look for a move starting from ${hintFromSquare?.toUpperCase() || 'the key square'}.`
+      );
+    }
+    setHintMenuOpen(false);
+  };
+
+  const showAnswer = () => {
+    if (isCompleted || isOpponentThinking || isTimedOut) return;
+    if (hintStage === 0) setHintsUsed((count) => count + 1);
+    setHintStage(2);
+    setHintMessage(`The move is ${hintFromSquare?.toUpperCase()} to ${hintToSquare?.toUpperCase()}.`);
+    setHintMenuOpen(false);
+  };
+
+  /** A move made while analysing: any piece, either side. */
+  const applyAnalysisMove = (from: string, to: string): boolean => {
+    const nextGame = new Chess(game.fen());
+    let move: Move | null = null;
+    try {
+      move = nextGame.move({ from, to, promotion: 'q' });
+    } catch {
+      return false;
+    }
+    if (!move) return false;
+    moveHistoryRef.current = [
+      ...moveHistoryRef.current,
+      { fen: game.fen(), solutionIndex, lastMove: lastMove?.toTint ? null : lastMove },
+    ];
+    setMoveHistoryLength(moveHistoryRef.current.length);
+    redoRef.current = [];
+    setRedoLength(0);
+    setGame(nextGame);
+    setLastMove({ from: move.from, to: move.to });
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    setDrawnLineArrows([]);
+    setEngineCandidates([]);
+    setEngineAnalysisMessage('');
+    positionAnalysisRequestIdRef.current += 1;
+    setIsAnalyzingPosition(false);
+    return true;
+  };
+
+  /** A piece dragged and dropped on the board. */
+  const handlePieceDrop = (from: string, to: string): boolean => {
+    if (preview || isOpponentThinking) return false;
+    if (isAnalysisMode) return applyAnalysisMove(from, to);
+    if (isCompleted || isTimedOut) return false;
+    return handleMoveAttempt(from, to);
+  };
+
+  /** After the time is up: play the answer out on the board, then open it for analysis. */
+  const showSolution = () => {
+    window.clearTimeout(lineTimerRef.current);
+    if (opponentTimerRef.current) window.clearTimeout(opponentTimerRef.current);
+    const walker = new Chess(puzzle.fen);
+    setIsTimedOut(false);
+    setIsTimerRunning(false);
+    setGame(new Chess(puzzle.fen));
+    setLastMove(null);
+    setSolutionIndex(0);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    moveHistoryRef.current = [];
+    setMoveHistoryLength(0);
+    redoRef.current = [];
+    setRedoLength(0);
+    setHintStage(0);
+    setHintMessage('');
+    setMoveFeedback(null);
+    setIsOpponentThinking(true);
+
+    let previousFen = puzzle.fen;
+    let index = 0;
+    const step = () => {
+      const uci = puzzle.requiredSolutionUci[index];
+      if (!uci) {
+        setIsOpponentThinking(false);
+        setIsAnalysisMode(true);
+        return;
+      }
+      const move = walker.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+      moveHistoryRef.current = [...moveHistoryRef.current, { fen: previousFen, solutionIndex: index, lastMove: null }];
+      setMoveHistoryLength(moveHistoryRef.current.length);
+      previousFen = walker.fen();
+      setGame(new Chess(walker.fen()));
+      setLastMove({ from: move.from, to: move.to });
+      index += 1;
+      lineTimerRef.current = window.setTimeout(step, 900);
+    };
+    lineTimerRef.current = window.setTimeout(step, 500);
+  };
+
+  // The arrow keys step back and forward, like the buttons under the board.
+  const controlsRef = useRef({ undo: () => {}, redo: () => {} });
+  controlsRef.current = { undo: handleUndo, redo: handleRedo };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (/input|textarea|select/i.test((event.target as HTMLElement | null)?.tagName || '')) return;
+      if (event.key === 'ArrowLeft') controlsRef.current.undo();
+      if (event.key === 'ArrowRight') controlsRef.current.redo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // ---------- the board, with its floating messages and a slim panel beside it ----------
+  const solving = !isAnalysisMode && !isCompleted && !isTimedOut;
+  const whiteToMove = puzzle.toMove !== 'black';
+  const timedOutView = isTimedOut && !isAnalysisMode;
+
+  const analysisLead = isAnalysisMode && engineRootFen === game.fen() ? engineCandidates[0] : undefined;
+  const whiteShare = analysisLead
+    ? Math.abs(analysisLead.evaluation) >= 99000
+      ? analysisLead.evaluation > 0
+        ? 100
+        : 0
+      : Math.max(4, Math.min(96, 50 + analysisLead.evaluation / 12))
+    : 50;
+
+  const roundButton =
+    'flex h-9 items-center justify-center rounded-full px-2.5 text-sm font-bold ring-1 transition';
+  const roundTone = whiteToMove
+    ? 'bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100 dark:bg-white/10 dark:text-white dark:ring-white/15'
+    : 'bg-white/10 text-white ring-white/20 hover:bg-white/20';
+  const menuPanel =
+    'absolute right-0 top-11 z-30 w-48 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl dark:border-white/10 dark:bg-slate-900 dark:text-white';
+  const menuItem =
+    'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold transition hover:bg-slate-100 dark:hover:bg-white/10';
+
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      {/* Main Grid: Prominent Board on Left, Minimalist Card on Right */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-        {/* Left: The Chessboard */}
-        <div>
-          <div className="relative" ref={boardWrapRef}>
-            <ChessboardView
-              fen={preview ? preview.fen : game.fen()}
-              boardOrientation={boardOrientation}
-              isInteractive={
-                !preview && !isOpponentThinking && (isAnalysisMode || (!isCompleted && !isTimedOut))
-              }
-              allowPieceDragging={false}
-              onPieceClick={handleSquareClick}
-              onSquareClick={handleSquareClick}
-              onArrowsChange={handleArrowsChange}
-              allowDrawingArrows={true}
-              clearArrowsOnClick={true}
-              arrowResetKey={arrowResetKey}
-              lastMove={preview ? { from: preview.from, to: preview.to } : lastMove}
-              selectedSquare={selectedSquare}
-              legalTargets={legalTargets}
-              customArrows={preview ? [] : customArrows}
-              customSquareStyles={{ ...hintSquareStyles, ...wrongMoveSquareStyles }}
-              showNotation={true}
-              showExternalCoordinates={false}
-              theme={selectedTheme}
-              className="lg:max-w-[min(860px,calc(100vh-6rem))]"
-            />
-            {wrongMoveSignal > 0 && (
-              <div
-                key={wrongMoveSignal}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-10 rounded-2xl bg-rose-500/30 puzzle-wrong-flash"
-              />
+    <div className="mx-auto w-full max-w-[1600px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_380px] lg:items-start lg:justify-center lg:gap-6">
+        {/* Left: the board */}
+        <div className="flex flex-col items-center">
+          <div className="flex w-full items-stretch justify-center gap-3">
+            {isAnalysisMode && (
+              <div className="hidden w-5 shrink-0 self-stretch lg:block" aria-hidden="true" title="Who is better">
+                <div className="relative h-full overflow-hidden rounded-md bg-slate-900 ring-1 ring-black/10">
+                  <div
+                    className="absolute inset-x-0 bottom-0 bg-amber-50 transition-all duration-500"
+                    style={{ height: `${whiteShare}%` }}
+                  />
+                </div>
+              </div>
             )}
+
+            <div className="relative w-full lg:w-[min(1180px,calc(100vh-3rem))]" ref={boardWrapRef}>
+              <ChessboardView
+                fen={preview ? preview.fen : game.fen()}
+                boardOrientation={boardOrientation}
+                isInteractive={
+                  !preview && !isOpponentThinking && (isAnalysisMode || (!isCompleted && !isTimedOut))
+                }
+                allowPieceDragging
+                onPieceDrop={handlePieceDrop}
+                onPieceClick={handleSquareClick}
+                onSquareClick={handleSquareClick}
+                onArrowsChange={handleArrowsChange}
+                allowDrawingArrows={true}
+                clearArrowsOnClick={true}
+                arrowResetKey={arrowResetKey}
+                lastMove={preview ? { from: preview.from, to: preview.to } : lastMove}
+                selectedSquare={selectedSquare}
+                legalTargets={legalTargets}
+                customArrows={preview ? [] : customArrows}
+                customSquareStyles={{ ...hintSquareStyles, ...wrongMoveSquareStyles }}
+                showNotation={true}
+                showExternalCoordinates={false}
+                theme={selectedTheme}
+                className="max-w-none"
+              />
+
+              {/* A wrong move: a small card shakes in over the board and goes by itself */}
+              {wrongToast && (
+                <div key={wrongMoveSignal} className="bt-wrong" role="alert">
+                  <span className="bt-wrong-x" aria-hidden="true">✕</span>
+                  <span className="bt-wrong-text">
+                    <strong>Not that move</strong>
+                    <small>Try another one</small>
+                  </span>
+                </div>
+              )}
+              {timedOutView && (
+                <div className="bt-overlay" role="alertdialog" aria-label="Time is up">
+                  <div className="bt-card">
+                    <div className="bt-bell" aria-hidden="true">⏰</div>
+                    <p className="bt-title">Time's up!</p>
+                    <p className="bt-sub">Try this puzzle again, or look at the answer.</p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button type="button" onClick={handleReset} className="bt-btn bt-primary">
+                        Try again
+                      </button>
+                      <button type="button" onClick={showSolution} className="bt-btn">
+                        See answer
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right: Minimalist Controls, Coin Card & Theme Unlocker */}
-        <div className="space-y-4">
-          {/* Who moves, and the numbers that matter */}
-          <div className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${puzzle.toMove !== 'black' ? 'bg-white ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/15' : 'bg-slate-900 text-white dark:bg-black'}`}>
-            <span className={`h-6 w-6 shrink-0 rounded-full ${puzzle.toMove !== 'black' ? 'border-2 border-slate-300 bg-white' : 'border-2 border-white/30 bg-slate-950'}`} />
-            <div>
-              <p className="text-base font-bold">{puzzle.toMove !== 'black' ? 'White' : 'Black'} to move</p>
-              <p className={`text-xs ${puzzle.toMove !== 'black' ? 'text-slate-500 dark:text-white/60' : 'text-white/60'}`}>
-                {isCompleted ? 'Solved. Play on to explore with the engine.' : 'Find the best move. Right-click and drag to draw arrows.'}
+        {/* Right: who moves, the numbers, then the engine */}
+        <div className="space-y-3">
+          {topSlot}
+          <div
+            className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${
+              whiteToMove
+                ? 'bg-white ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/15'
+                : 'bg-slate-900 text-white dark:bg-black'
+            }`}
+          >
+            <span
+              className={`h-6 w-6 shrink-0 rounded-full ${
+                whiteToMove ? 'border-2 border-slate-300 bg-white' : 'border-2 border-white/30 bg-slate-950'
+              }`}
+            />
+            <div className="min-w-0">
+              <p className="whitespace-nowrap text-base font-bold">{whiteToMove ? 'White' : 'Black'} to move</p>
+              <p className={`text-xs ${whiteToMove ? 'text-slate-500 dark:text-white/60' : 'text-white/60'}`}>
+                {solving ? 'Find the best move' : isAnalysisMode ? 'Analysing with the engine' : 'Time is up'}
               </p>
             </div>
+
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              {!isCompleted && !isAnalysisMode && !isTimedOut && (
+              {solving && (
+                <div className="relative" data-hint-menu>
+                  <button
+                    type="button"
+                    onClick={() => setHintMenuOpen((open) => !open)}
+                    aria-label="Hint"
+                    aria-expanded={hintMenuOpen}
+                    title="Hint"
+                    className={`${roundButton} w-9 ${roundTone} ${hintStage > 0 ? '!text-amber-500' : ''}`}
+                  >
+                    <Lightbulb className="h-[18px] w-[18px]" />
+                  </button>
+                  {hintMenuOpen && (
+                    <div className={menuPanel}>
+                      <button type="button" onClick={showHint} className={menuItem}>
+                        Show a hint
+                      </button>
+                      <button type="button" onClick={showAnswer} className={menuItem}>
+                        Show the answer
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {solving && (
                 <div className="relative" data-timer-menu>
                   <button
                     type="button"
@@ -1162,17 +1277,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                     aria-label="Set a timer"
                     aria-expanded={timerMenuOpen}
                     title="Timer"
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold tabular-nums ring-1 transition ${
-                      puzzle.toMove !== 'black'
-                        ? 'bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100 dark:bg-white/10 dark:text-white dark:ring-white/15'
-                        : 'bg-white/10 text-white ring-white/20 hover:bg-white/20'
-                    } ${isTimerRunning && (timeRemainingSeconds ?? 99) <= 10 ? '!text-rose-500' : ''}`}
+                    className={`${roundButton} gap-1.5 tabular-nums ${roundTone} ${
+                      isTimerRunning && (timeRemainingSeconds ?? 99) <= 10 ? '!text-rose-500' : ''
+                    }`}
                   >
                     <Clock3 className="h-[18px] w-[18px]" />
                     {isTimerRunning && formattedTimeRemaining}
                   </button>
                   {timerMenuOpen && (
-                    <div className="absolute right-0 top-11 z-30 w-44 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl dark:border-white/10 dark:bg-slate-900 dark:text-white">
+                    <div className={menuPanel}>
                       <p className="px-2 pb-1 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Timer</p>
                       {([
                         { label: 'Off', seconds: null },
@@ -1184,7 +1297,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                           key={label}
                           type="button"
                           onClick={() => pickTimer(seconds)}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition hover:bg-slate-100 dark:hover:bg-white/10 ${
+                          className={`${menuItem} ${
                             selectedTimerSeconds === seconds ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200' : ''
                           }`}
                         >
@@ -1196,6 +1309,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                   )}
                 </div>
               )}
+
               <span
                 data-coin-target
                 title="Your coins"
@@ -1206,208 +1320,106 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
               </span>
             </div>
           </div>
-          <div className={`grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white text-center dark:divide-white/10 dark:border-white/10 dark:bg-white/5 ${isAnalysisMode ? "hidden" : "grid"}`}>
-            <div className="px-2 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Rating</p>
-              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{puzzle.estRating}</p>
-            </div>
-            <div className="px-2 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Streak</p>
-              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-orange-600">🔥 {practiceStreak}</p>
-            </div>
-            <div className="px-2 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Reward</p>
-              <p className="mt-0.5 text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">+{pointsEarned ?? 10}</p>
-            </div>
-          </div>
 
-          {/* Puzzle controls */}
-          {!isCompleted && !isTimedOut ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={moveHistoryLength === 0}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-                title="Go back one solution step"
-              >
-                <Undo2 className="h-4 w-4" />
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleHintClick}
-                disabled={isOpponentThinking || hintStage === 2}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-              >
-                <Lightbulb className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-                <span>{hintStage === 0 ? 'Hint' : hintStage === 1 ? 'Show Move' : 'Move Shown'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleAnalyzeLine()}
-                disabled={isOpponentThinking || isAnalyzingLine}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 shadow-xs transition hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/15"
-              >
-                <BarChart3 className="h-4 w-4" />
-                <span>{isAnalyzingLine ? 'Analyzing line…' : 'Analyze line'}</span>
-              </button>
-              {drawnLineArrows.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearLine}
-                  disabled={isAnalyzingLine}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 shadow-xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white/75 dark:hover:bg-white/10"
-                  title="Clear your drawn line"
-                >
-                  <X className="h-4 w-4" />
-                  <span>Clear line</span>
-                </button>
-              )}
+          {solving && hintMessage && (
+            <div
+              key={hintMessage}
+              role="status"
+              className="bt-hintcard flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100"
+            >
+              <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Hint</p>
+                <p className="mt-0.5 text-sm font-semibold leading-snug">{hintMessage}</p>
+              </div>
             </div>
-          ) : (
-            <div className="flex items-center gap-3 animate-in fade-in duration-300">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={moveHistoryLength === 0}
-                title="Go back one solution step"
-                className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 text-slate-700 shadow-md transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
-              >
-                <Undo2 className="h-4 w-4" />
-                <span className="text-sm font-semibold">Back</span>
-              </button>
+          )}
 
-              {/* Reset/Inspect Icon Button */}
-              <button
-                type="button"
-                onClick={handleReset}
-                title={isTimedOut ? 'Try this puzzle again' : 'Reset puzzle position'}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 transition cursor-pointer shadow-md"
-              >
-                <ScanSearch className="h-5 w-5" />
-              </button>
+          {!isAnalysisMode && (
+            <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white text-center dark:divide-white/10 dark:border-white/10 dark:bg-white/5">
+              <div className="px-2 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Rating</p>
+                <p className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{puzzle.estRating}</p>
+              </div>
+              <div className="px-2 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Streak</p>
+                <p className="mt-0.5 text-lg font-extrabold tabular-nums text-orange-600">🔥 {practiceStreak}</p>
+              </div>
+              <div className="px-2 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Reward</p>
+                <p className="mt-0.5 text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">+{pointsEarned ?? 10}</p>
+              </div>
+            </div>
+          )}
 
-              {/* Next puzzle CTA */}
+          {(isCompleted || isAnalysisMode) && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onNext}
-                className="flex-1 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-6 shadow-lg shadow-indigo-950/20 dark:shadow-indigo-950/40 cursor-pointer transition text-center text-sm"
+                className="h-12 flex-1 rounded-2xl bg-indigo-600 px-6 font-bold text-white shadow-lg shadow-indigo-950/20 transition hover:bg-indigo-700"
               >
                 Next puzzle
               </button>
-            </div>
-          )}
-
-          {hintMessage && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm leading-relaxed text-amber-950 shadow-sm dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
-              <div className="mb-1 flex items-center gap-2 font-bold">
-                <Lightbulb className="h-4 w-4 shrink-0 text-amber-500" />
-                <span>{hintStage === 2 ? 'Solution hint' : 'Hint'}</span>
-              </div>
-              <p>{hintMessage}</p>
-            </div>
-          )}
-
-          {moveFeedback && (
-            <div
-              role={moveFeedback.status === 'wrong' ? 'alert' : 'status'}
-              aria-live={moveFeedback.status === 'wrong' ? 'assertive' : 'polite'}
-              className={`rounded-xl border p-3.5 text-sm shadow-sm transition-colors ${
-                moveFeedback.status === 'wrong'
-                  ? 'border-rose-400 bg-rose-50 text-rose-950 shadow-md shadow-rose-900/15 dark:border-rose-400/50 dark:bg-rose-950/50 dark:text-rose-50'
-                  : 'border-emerald-200 bg-white text-slate-800 dark:border-emerald-400/25 dark:bg-[#1e2025] dark:text-white'
-              }`}
-            >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    moveFeedback.status === 'wrong'
-                      ? 'bg-rose-600 text-white shadow-sm dark:bg-rose-500'
-                      : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300'
-                  }`}
-                >
-                  {moveFeedback.status === 'wrong' ? (
-                    <CircleX className="h-[18px] w-[18px]" />
-                  ) : (
-                    <CheckCircle2 className="h-[18px] w-[18px]" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold leading-5">
-                    {moveFeedback.status === 'wrong' ? 'Oops! Try another move.' : moveFeedback.message}
-                  </p>
-                  {moveFeedback.status === 'wrong' && (
-                    <p className="mt-0.5 text-xs leading-5 text-rose-800 dark:text-rose-100/85">
-                      That move isn’t the puzzle answer. Choose a different move.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {isTimedOut && (
-            <div
-              role="status"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-semibold text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-200"
-            >
-              Time is up. Your attempt has ended; the board is open for manual analysis.
+              <button
+                type="button"
+                onClick={handleReset}
+                aria-label="Try this puzzle again"
+                title="Try this puzzle again"
+                className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+              >
+                <RotateCcw className="h-5 w-5" />
+              </button>
             </div>
           )}
 
           {isAnalysisMode && (
-            <section aria-label="Engine analysis" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#1e2025]">
-              {(() => {
-                const lead = engineRootFen === game.fen() ? engineCandidates[0] : undefined;
-                const share = lead
-                  ? Math.abs(lead.evaluation) >= 99000
-                    ? (lead.evaluation > 0 ? 100 : 0)
-                    : Math.max(4, Math.min(96, 50 + lead.evaluation / 12))
-                  : 50;
-                return (
-                  <div className="p-3">
-                    <div className="relative flex h-9 overflow-hidden rounded-lg bg-slate-900 text-sm font-bold">
-                      <div className="h-full bg-amber-50 transition-all duration-500" style={{ width: `${share}%` }} />
-                      <span className="absolute inset-0 flex items-center justify-between px-3">
-                        <span className="text-slate-700">{lead && lead.evaluation >= 0 ? formatScore(lead.evaluation) : ''}</span>
-                        <span className="text-white">{lead && lead.evaluation < 0 ? formatScore(lead.evaluation) : ''}</span>
-                      </span>
-                    </div>
-                    <p className="mt-2 text-center text-base font-extrabold text-slate-900 dark:text-white">
-                      {lead ? describeScore(lead.evaluation) : isAnalyzingPosition ? 'Analysing…' : 'Move a piece to analyse'}
-                    </p>
-                  </div>
-                );
-              })()}
+            <section
+              aria-label="Engine analysis"
+              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#1e2025]"
+            >
+              <div className="flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">Engine</p>
+                  <p className="text-lg font-extrabold leading-tight text-slate-900 dark:text-white">
+                    {analysisLead ? describeScore(analysisLead.evaluation) : isAnalyzingPosition ? 'Thinking…' : 'Move a piece'}
+                  </p>
+                </div>
+                <span className="rounded-xl bg-slate-900 px-3 py-2 font-mono text-xl font-extrabold tabular-nums text-white dark:bg-white dark:text-slate-900">
+                  {analysisLead ? formatScore(analysisLead.evaluation) : '–'}
+                </span>
+              </div>
+              <div className="h-1 bg-slate-900 lg:hidden" aria-hidden="true">
+                <div className="h-full bg-amber-50 transition-all duration-500" style={{ width: `${whiteShare}%` }} />
+              </div>
+              <div className={`h-0.5 bg-emerald-500 ${isAnalyzingPosition ? 'animate-pulse' : 'opacity-0'}`} />
 
-              <div className="border-t border-slate-100 px-3 py-2 dark:border-white/10">
-                <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
-                  Engine lines <span className="font-medium normal-case tracking-normal">· click a move to play it</span>
+              <div className="px-4 pb-4 pt-1">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+                  Best lines <span className="font-medium normal-case tracking-normal">· hover to preview, click to play</span>
                 </p>
                 {engineRootFen === game.fen() && engineCandidates.length > 0 ? (
-                  <ol className="space-y-1">
+                  <ol className="space-y-2">
                     {engineCandidates.map((candidate, lineIndex) => {
                       const root = engineRootFen.split(' ');
                       const blackFirst = root[1] === 'b';
                       const startNumber = Number(root[5]) || 1;
                       return (
-                        <li key={`${candidate.moveUci}-${lineIndex}`} className="flex gap-2 rounded-lg px-1 py-1.5 hover:bg-slate-50 dark:hover:bg-white/5">
-                          <span
-                            className={`mt-0.5 h-fit min-w-[3.2rem] rounded-md px-1.5 py-0.5 text-center font-mono text-sm font-extrabold tabular-nums ${
-                              candidate.evaluation >= 0 ? 'bg-amber-50 text-slate-800' : 'bg-slate-800 text-white'
-                            }`}
-                          >
+                        <li key={`${candidate.moveUci}-${lineIndex}`} className="flex items-center gap-2">
+                          <span className="w-12 shrink-0 rounded-lg bg-slate-900 py-1.5 text-center font-mono text-xs font-extrabold tabular-nums text-white dark:bg-white dark:text-slate-900">
                             {formatScore(candidate.evaluation)}
                           </span>
-                          <span className="flex min-w-0 flex-wrap gap-x-1 text-sm leading-7">
+                          <div className="bt-line flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-white/5">
                             {candidate.pvSan.map((san, plyIndex) => {
                               const whiteMove = (plyIndex % 2 === 0) === !blackFirst;
                               const number = startNumber + Math.floor((plyIndex + (blackFirst ? 1 : 0)) / 2);
                               return (
                                 <React.Fragment key={plyIndex}>
                                   {(whiteMove || plyIndex === 0) && (
-                                    <span className="text-xs text-slate-400">{number}{whiteMove ? '.' : '…'}</span>
+                                    <span className="pl-1 text-xs font-medium text-slate-400">
+                                      {number}
+                                      {whiteMove ? '.' : '…'}
+                                    </span>
                                   )}
                                   <button
                                     type="button"
@@ -1416,8 +1428,8 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                                     onMouseLeave={hidePreview}
                                     onFocus={() => showPreview(lineIndex, plyIndex)}
                                     onBlur={hidePreview}
-                                    className={`rounded px-1 font-semibold transition hover:bg-emerald-100 hover:text-emerald-900 dark:hover:bg-emerald-400/20 ${
-                                      plyIndex === 0 ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-white/70'
+                                    className={`rounded-md px-1 py-0.5 text-sm font-bold transition hover:bg-emerald-100 hover:text-emerald-900 dark:hover:bg-emerald-400/20 ${
+                                      plyIndex === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-white/80'
                                     }`}
                                   >
                                     {san}
@@ -1425,54 +1437,48 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                                 </React.Fragment>
                               );
                             })}
-                          </span>
+                          </div>
                         </li>
                       );
                     })}
                   </ol>
                 ) : (
                   <p className="py-3 text-sm text-slate-500 dark:text-white/55">
-                    {isAnalyzingPosition ? 'The engine is thinking…' : engineAnalysisMessage || 'Waiting for the engine…'}
+                    {isAnalyzingPosition
+                      ? 'The engine is thinking. The first time can take a few seconds to load.'
+                      : engineAnalysisMessage || 'Waiting for the engine…'}
                   </p>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={moveHistoryLength === 0}
-                  aria-label="Take back a move"
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                >
-                  <Undo2 className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRedo}
-                  disabled={redoLength === 0}
-                  aria-label="Play the move again"
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                >
-                  <Undo2 className="h-5 w-5 -scale-x-100" />
-                </button>
-                <p className="ml-1 text-xs leading-snug text-slate-500 dark:text-white/55">
-                  Move any piece, for either side. Right-click a square to mark it; right-drag to draw an arrow.
-                </p>
-              </div>
+              <p className="border-t border-slate-100 px-4 py-3 text-xs leading-snug text-slate-500 dark:border-white/10 dark:text-white/55">
+                Move any piece for either side. Right-click a square to mark it, or drag with the right button to draw an arrow.
+              </p>
             </section>
           )}
-
-          {(isAnalyzingLine || lineAnalysisMessage) && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs leading-relaxed text-slate-600 shadow-sm dark:border-white/10 dark:bg-[#1e2025] dark:text-white/65"
+          {/* Back and forward, bottom right; the arrow keys do the same */}
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={moveHistoryLength === 0}
+              aria-label="Take back a move"
+              title="Back (left arrow)"
+              className="flex h-9 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-35 dark:border-white/15 dark:bg-white/5 dark:text-white"
             >
-              {isAnalyzingLine ? 'Analyzing the position after your line…' : lineAnalysisMessage}
-            </div>
-          )}
-
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoLength === 0}
+              aria-label="Play the move again"
+              title="Forward (right arrow)"
+              className="flex h-9 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-35 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

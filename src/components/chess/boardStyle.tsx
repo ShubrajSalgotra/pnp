@@ -42,6 +42,9 @@ export function useBoardPrefs() {
   return { prefs, setPrefs };
 }
 
+/** The frame around every board takes this share of the board's width on each side. */
+export const BOARD_FRAME_INSET = 0.013;
+
 const CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
 
 /**
@@ -72,7 +75,8 @@ export function useBoardStyle() {
             <PawnsposesPiece
               piece={`${code[0]}${code[1].toLowerCase()}` as `${'w' | 'b'}${'k' | 'q' | 'r' | 'b' | 'n' | 'p'}`}
               set={pieceSet}
-              className="h-[88%] w-[88%]"
+              fit
+              className="h-full w-full max-w-none"
             />
           </div>
         )
@@ -82,6 +86,7 @@ export function useBoardStyle() {
     return {
       lightColor: theme.light,
       darkColor: theme.dark,
+      frame: theme.frame,
       options: {
         pieces,
         lightSquareStyle: { backgroundColor: theme.light },

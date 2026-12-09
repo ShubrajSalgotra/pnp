@@ -138,13 +138,13 @@ export const AppSidebar: React.FC = () => {
       <aside
         aria-label="Main navigation"
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white py-5 transition-[width] duration-200 dark:border-white/10 dark:bg-slate-950 md:flex ${
-          collapsed ? 'w-[4.75rem] px-2' : 'w-64 px-3'
+          collapsed ? 'w-[4.5rem] px-2' : 'w-52 px-2.5'
         }`}
       >
         <div className={`mb-6 flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between px-2'}`}>
           <Link to="/dashboard" className="flex min-w-0 items-center gap-3" title="Dashboard">
-            <img src="/pnp_logo.jpeg" alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-primary-600/20" />
-            {!collapsed && <span className="truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>}
+            <img src="/pnp_logo.jpeg" alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-primary-600/20" />
+            {!collapsed && <span className="truncate text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>}
           </Link>
           <button
             type="button"
@@ -166,14 +166,14 @@ export const AppSidebar: React.FC = () => {
                 to={item.href}
                 aria-current={active ? 'page' : undefined}
                 title={collapsed ? item.name : undefined}
-                className={`group flex items-center rounded-2xl py-2.5 text-[15px] font-semibold transition ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'} ${
+                className={`group flex items-center rounded-2xl py-2 text-sm font-semibold transition ${collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'} ${
                   active
                     ? 'bg-primary-800 text-white shadow-sm'
                     : 'text-slate-700 hover:bg-slate-100 dark:text-white/80 dark:hover:bg-white/5'
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition group-hover:scale-105 ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition group-hover:scale-105 ${
                     active ? 'bg-white/15 text-white' : item.tint
                   }`}
                 >
@@ -194,7 +194,7 @@ export const AppSidebar: React.FC = () => {
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 md:hidden">
         <Link to="/dashboard" className="flex items-center gap-2.5">
           <img src="/pnp_logo.jpeg" alt="" className="h-8 w-8 rounded-full object-cover" />
-          <span className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>
+          <span className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>
         </Link>
         <ProfileMenu compact />
       </header>

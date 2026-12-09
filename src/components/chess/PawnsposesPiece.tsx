@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * The Pawnsposes 2D piece sets: flat, single-colour shapes.
@@ -182,11 +182,39 @@ const BASES: Record<PieceSetId, React.ReactNode> = {
 
 const OUTLINE = { strokeWidth: 3, strokeLinejoin: 'round' as const };
 
+/** The measured box of each drawing, so a figure can be centred in its square once and reused. */
+const FIT_CACHE = new Map<string, string>();
+
 export const PawnsposesPiece: React.FC<{
   piece: PieceCode;
   set?: PieceSetId;
   className?: string;
-}> = ({ piece, set = 'signature', className }) => {
+  /** Centre the drawing in its square at one shared scale (pawns stay smaller than queens). */
+  fit?: boolean;
+}> = ({ piece, set = 'signature', className, fit = false }) => {
+  const fitKey = `${set}-${piece}`;
+  const drawingRef = useRef<SVGGElement>(null);
+  const [fitBox, setFitBox] = useState<string | undefined>(fit ? FIT_CACHE.get(fitKey) : undefined);
+
+  useLayoutEffect(() => {
+    if (!fit || set === 'coin' || fitBox) return;
+    const node = drawingRef.current;
+    if (!node) return;
+    try {
+      const box = node.getBBox();
+      if (box.width < 1 || box.height < 1) return;
+      // One scale for every piece, so a pawn stays smaller than a queen; each is only centred.
+      const side = 96;
+      const x = box.x + box.width / 2 - side / 2;
+      const y = box.y + box.height / 2 - side / 2;
+      const value = `${x.toFixed(2)} ${y.toFixed(2)} ${side.toFixed(2)} ${side.toFixed(2)}`;
+      FIT_CACHE.set(fitKey, value);
+      setFitBox(value);
+    } catch {
+      // getBBox can fail on a hidden element; the plain box is fine then.
+    }
+  }, [fit, set, fitKey, fitBox]);
+
   const side = piece[0] as 'w' | 'b';
   const kind = piece[1] as PieceKind;
   const { fill, edge, mark } = PALETTE[side];
@@ -194,7 +222,7 @@ export const PawnsposesPiece: React.FC<{
   const shape = FIGURES[set][kind];
 
   return (
-    <svg className={className} viewBox="0 0 100 100" role="img" aria-label={label}>
+    <svg className={className} viewBox={fitBox || '0 0 100 100'} role="img" aria-label={label}>
       <title>{label}</title>
       {set === 'coin' ? (
         // A token in the side's colour carrying the figure in the contrast colour.
@@ -208,13 +236,13 @@ export const PawnsposesPiece: React.FC<{
           </g>
         </>
       ) : (
-        <>
+        <g ref={drawingRef}>
           <g style={{ fill, stroke: edge }} {...OUTLINE}>
             {shape.body}
             {BASES[set]}
           </g>
           <g style={{ color: mark }}>{shape.mark}</g>
-        </>
+        </g>
       )}
     </svg>
   );

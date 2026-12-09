@@ -161,6 +161,59 @@ export function Board({
   const interactive = !!dests && !locked && !!onMove;
   const targets = sel && dests ? dests[sel] || [] : [];
 
+  // Drag and drop: press a movable piece, move a little, and it follows the pointer.
+  const [drag, setDrag] = useState<{ from: Square; code: string; x: number; y: number; size: number } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+  const pressRef = useRef<{ sq: Square; x: number; y: number } | null>(null);
+  const live = useRef({ pieces, dests, onMove, sqAt });
+  live.current = { pieces, dests, onMove, sqAt };
+
+  useEffect(() => {
+    const squareAt = (cx: number, cy: number): Square | null => {
+      const box = rootRef.current?.getBoundingClientRect();
+      if (!box) return null;
+      const x = Math.floor(((cx - box.left) / box.width) * 8);
+      const y = Math.floor(((cy - box.top) / box.height) * 8);
+      return x < 0 || x > 7 || y < 0 || y > 7 ? null : live.current.sqAt(x, y);
+    };
+    const move = (e: PointerEvent) => {
+      const press = pressRef.current;
+      if (!press) return;
+      if (!dragRef.current && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+      const piece = live.current.pieces.find((p) => p.sq === press.sq);
+      const box = rootRef.current?.getBoundingClientRect();
+      if (!piece || !box) return;
+      if (!dragRef.current) setSel(press.sq);
+      setDrag({ from: press.sq, code: piece.code, x: e.clientX, y: e.clientY, size: (box.width / 8) * 1.15 });
+    };
+    const end = (e: PointerEvent) => {
+      const press = pressRef.current;
+      pressRef.current = null;
+      const current = dragRef.current;
+      if (!press) return;
+      setDrag(null);
+      if (!current) return;
+      const target = squareAt(e.clientX, e.clientY);
+      if (target && target !== current.from && live.current.dests?.[current.from]?.includes(target)) {
+        live.current.onMove?.(current.from, target);
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, []);
+
+  const press = (q: Square, e: React.PointerEvent) => {
+    if (e.button !== 0 || !interactive || !dests?.[q]) return;
+    pressRef.current = { sq: q, x: e.clientX, y: e.clientY };
+  };
+
   const squareAt = (e: React.PointerEvent): Square | null => {
     const box = rootRef.current?.getBoundingClientRect();
     if (!box) return null;
@@ -221,6 +274,7 @@ export function Board({
           className={cls.join(' ')}
           data-sq={q}
           onClick={() => click(q)}
+          onPointerDown={(e) => press(q, e)}
           role={interactive || onSquareClick ? 'button' : undefined}
           aria-label={interactive || onSquareClick ? q : undefined}
         >
@@ -253,14 +307,19 @@ export function Board({
           return (
             <div
               key={p.id}
-              className={'ppb-pc' + (shaking === p.sq ? ' shake' : '')}
+              className={'ppb-pc' + (shaking === p.sq ? ' shake' : '') + (drag?.from === p.sq ? ' drag-src' : '')}
               style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}
             >
-              <PawnsposesPiece piece={pieceCode(p.code)} />
+              <PawnsposesPiece piece={pieceCode(p.code)} fit />
             </div>
           );
         })}
       </div>
+      {drag && (
+        <div className="ppb-ghost" style={{ left: drag.x, top: drag.y, width: drag.size, height: drag.size }}>
+          <PawnsposesPiece piece={pieceCode(drag.code)} fit />
+        </div>
+      )}
     </div>
   );
 }
