@@ -2,27 +2,27 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/Button';
-import { StatCard } from '../components/ui/StatCard';
-import { SectionHeader } from '../components/ui/SectionHeader';
-import EmptyState from '../components/ui/EmptyState';
 import Skeleton from '../components/ui/Skeleton';
 import {
   AlertCircle,
   ArrowRight,
-  CalendarDays,
   Camera,
   CheckCircle2,
+  Coins,
   FileText,
-  Gamepad2,
+  Flame,
   GraduationCap,
-  Medal,
   Puzzle,
   RefreshCw,
-  SearchX,
   Swords,
   Target,
-  TrendingUp,
 } from 'lucide-react';
+import { getLeaderboard, getPracticeStats, getUserPuzzleRating } from '../services/practiceService';
+import type { LeaderboardEntry, PracticeStats } from '../types/practice';
+import type { ChessReport } from '../types/report';
+import { useBoardPrefs } from '../components/chess/boardStyle';
+import { BOARD_THEMES } from '../components/chess/boardThemes';
+import { PawnsposesPiece, PIECE_SETS, type PieceCode } from '../components/chess/PawnsposesPiece';
 import { profileAnalysisService } from '../services/profileAnalysisService';
 import { userDataService } from '../services/userDataService';
 import { PlayerAnalysisProfile } from '../types/profileAnalysis';
@@ -94,6 +94,12 @@ const DashboardPage: React.FC = () => {
         return;
       }
 
+      const avatarKey = `pnp_chess_avatar:${profile.username}`;
+      const savedAvatar = localStorage.getItem(avatarKey);
+      if (savedAvatar !== null) {
+        if (isMounted) setChessAvatarUrl(savedAvatar || null);
+        return;
+      }
       try {
         const response = await fetch(`https://api.chess.com/pub/player/${profile.username}`);
         if (!response.ok) {
@@ -102,7 +108,9 @@ const DashboardPage: React.FC = () => {
         }
         const data = await response.json();
         if (isMounted) {
-          setChessAvatarUrl(typeof data?.avatar === 'string' ? data.avatar : null);
+          const avatar = typeof data?.avatar === 'string' ? data.avatar : null;
+          setChessAvatarUrl(avatar);
+          localStorage.setItem(avatarKey, avatar || '');
         }
       } catch (avatarError) {
         console.error('Could not load chess.com avatar:', avatarError);
@@ -118,6 +126,20 @@ const DashboardPage: React.FC = () => {
       isMounted = false;
     };
   }, [profile?.platform, profile?.username]);
+
+  const liveRatingsKey = `pnp_live_ratings:${profile?.platform}:${profile?.username}`;
+  // Remember fetched ratings so revisiting the dashboard does not ask the chess site again.
+  useEffect(() => {
+    if (!profile?.username) return;
+    if (Object.values(liveRatings).every((value) => value === null)) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(liveRatingsKey) || 'null');
+      if (saved && JSON.stringify(saved.ratings) === JSON.stringify(liveRatings)) return;
+      localStorage.setItem(liveRatingsKey, JSON.stringify({ at: Date.now(), ratings: liveRatings }));
+    } catch {
+      /* storage blocked */
+    }
+  }, [liveRatings, liveRatingsKey, profile?.username]);
 
   // Pull live ratings from Chess.com / Lichess so "Current Rapid" is the real rating
   useEffect(() => {
@@ -147,6 +169,15 @@ const DashboardPage: React.FC = () => {
       if (!profile?.username) {
         if (isMounted) setLiveRatings(emptyRatings);
         return;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(liveRatingsKey) || 'null');
+        if (saved && Date.now() - saved.at < 15 * 60 * 1000) {
+          if (isMounted) setLiveRatings(saved.ratings);
+          return;
+        }
+      } catch {
+        /* fetch again */
       }
 
       try {
@@ -205,7 +236,7 @@ const DashboardPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [profile?.platform, profile?.username]);
+  }, [liveRatingsKey, profile?.platform, profile?.username]);
 
   useEffect(() => {
     if (!chessAvatarUrl || !currentUser?.id) return;
@@ -449,434 +480,347 @@ const DashboardPage: React.FC = () => {
     }
   };
 
-  const quickActions = [
-    {
-      title: 'Practice Puzzles',
-      description: 'Practice handpicked chess puzzles based on your level and become a stronger player with every move.',
-      href: '/practice',
-      icon: Target,
-      color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-      borderHover: 'hover:border-emerald-500/40',
-      badge: 'Interactive',
-    },
-    {
-      title: 'Learn from Your Games',
-      description: 'Solve puzzles created from your past games and learn from your mistakes.',
-      href: '/puzzles',
-      icon: Puzzle,
-      color: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
-      borderHover: 'hover:border-sky-500/40',
-      badge: 'Tactics',
-    },
-    {
-      title: 'Analyze Opponents',
-      description: 'Scout rival tendencies, prep openings, and exploit flaws',
-      href: '/analyze',
-      icon: Swords,
-      color: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-      borderHover: 'hover:border-amber-500/40',
-      badge: 'Scouting',
-    },
-    {
-      title: 'Continue Study',
-      description: 'Interactive curriculum of master games and key plans',
-      href: '/study',
-      icon: GraduationCap,
-      color: 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-400',
-      borderHover: 'hover:border-purple-500/40',
-      badge: 'Lessons',
-    },
+  /* ---------- practice, leaderboard, opponent prep and learning progress ---------- */
+  const [practiceStats, setPracticeStats] = useState<PracticeStats | null>(null);
+  const [practiceRating, setPracticeRating] = useState<number | null>(null);
+  const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
+  const [opponents, setOpponents] = useState<ChessReport[]>([]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let alive = true;
+    const userId = currentUser.id;
+    Promise.allSettled([
+      getPracticeStats(userId),
+      getUserPuzzleRating(userId),
+      getLeaderboard('weekly', 50),
+      userDataService.loadOpponentReports(userId)
+    ]).then(([stats, rating, board, opps]) => {
+      if (!alive) return;
+      if (stats.status === 'fulfilled') setPracticeStats(stats.value);
+      if (rating.status === 'fulfilled') setPracticeRating(rating.value);
+      if (board.status === 'fulfilled') setLeaders(board.value);
+      if (opps.status === 'fulfilled') setOpponents(opps.value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [currentUser?.id]);
+
+  const myRank = leaders.findIndex((entry) => entry.userId === currentUser?.id);
+  const lastOpponent = useMemo(
+    () =>
+      [...opponents].sort(
+        (a, b) => new Date(b.generatedAt).getTime() - new Date(a.generatedAt).getTime()
+      )[0] || null,
+    [opponents]
+  );
+  const learnDone = useMemo(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ppai_progress') || '{}');
+      return Object.values(saved.mods || {}).filter((mod: any) => mod?.pass).length;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  const firstName = (currentUser?.displayName || 'there').split(' ')[0];
+  const coins = practiceStats?.points ?? 0;
+  const streak = practiceStats?.currentStreak ?? 0;
+
+  const stats: [string, React.ReactNode][] = [
+    ['Rapid', gameStats.rapidRating ?? '—'],
+    ['Blitz', gameStats.blitzRating ?? '—'],
+    ['Practice rating', practiceRating ?? '—'],
+    [
+      'Streak',
+      <span className="inline-flex items-center gap-1">
+        <Flame className="h-4 w-4 text-orange-500" />
+        {streak}
+      </span>
+    ],
+    [
+      'Coins',
+      <span className="inline-flex items-center gap-1">
+        <Coins className="h-4 w-4 text-amber-500" />
+        {coins}
+      </span>
+    ],
+    ['Win rate', userGames.length ? `${gameStats.winRate}%` : '—']
   ];
 
+  const next: { title: string; detail: string; href: string; icon: React.ElementType }[] = [
+    {
+      title: 'Puzzles for your rating',
+      detail: practiceStats
+        ? `${practiceStats.solved} solved · ${practiceStats.dailyCompleted}/${practiceStats.dailyGoal} today`
+        : 'Solve puzzles matched to your level',
+      href: '/practice',
+      icon: Target
+    },
+    {
+      title: 'Fix your blunders',
+      detail: 'Puzzles made from mistakes in your own games',
+      href: '/practice?tab=games',
+      icon: Puzzle
+    },
+    {
+      title: 'Learning path',
+      detail: learnDone ? `${learnDone} of 18 modules complete` : 'Lessons, examples and quizzes, level by level',
+      href: '/learn',
+      icon: GraduationCap
+    },
+    {
+      title: 'Opponent prep',
+      detail: lastOpponent
+        ? `Last: ${lastOpponent.username} · ${new Date(lastOpponent.generatedAt).toLocaleDateString()}`
+        : 'Study a rival from their last 6 months of games, then play their bot',
+      href: '/analyze',
+      icon: Swords
+    }
+  ];
+
+  const sectionTitle = 'text-sm font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-white/50';
+  const panel = 'border-t border-slate-200 pt-5 dark:border-white/10';
+
   return (
-    <div className="space-y-8">
-      {/* Top Welcome & Profile Cockpit */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-slate-900/90 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4 sm:gap-5 min-w-0">
-            {/* Avatar with click-to-upload */}
-            <div className="relative shrink-0">
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleAvatarFileChange}
-              />
-              <button
-                type="button"
-                onClick={handleAvatarClick}
-                disabled={isUploadingAvatar}
-                aria-label="Change profile photo"
-                title="Click to change photo"
-                className="group relative h-16 w-16 sm:h-20 sm:w-20 cursor-pointer overflow-hidden rounded-2xl ring-2 ring-primary-500/20 shadow-md transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              >
-                {displayAvatarUrl ? (
-                  <img
-                    src={displayAvatarUrl}
-                    alt="Player avatar"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <DefaultAvatar className="h-full w-full" />
-                )}
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
-                  <Camera className="h-4 w-4 sm:h-5 sm:w-5" />
-                  <span className="text-[10px] font-semibold mt-0.5">
-                    {isUploadingAvatar ? 'Saving…' : 'Edit'}
-                  </span>
-                </div>
-              </button>
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary-600 dark:text-emerald-400">
-                  Student Command Center
-                </span>
-                {profile?.platform && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    {profile.platform} · @{profile.username}
-                  </span>
-                )}
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                Welcome back, {currentUser?.displayName || 'Player'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl">
-                Review your current ratings, monitor game archives, and jump directly into focused training.
-              </p>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {profile && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={refreshAnalysis}
-                disabled={isRefreshing}
-                className="cursor-pointer border-slate-200 dark:border-slate-700"
-              >
-                <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                Sync Games
-              </Button>
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 overflow-x-hidden pb-10 sm:space-y-8">
+      {/* Greeting */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarFileChange} />
+          <button
+            type="button"
+            onClick={handleAvatarClick}
+            disabled={isUploadingAvatar}
+            aria-label="Change profile photo"
+            className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-primary-500/20 sm:h-14 sm:w-14"
+          >
+            {displayAvatarUrl ? (
+              <img src={displayAvatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <DefaultAvatar className="h-full w-full" />
             )}
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setIsReportPopupOpen(true)}
-              disabled={isRefreshing}
-              className="cursor-pointer bg-primary-600 hover:bg-primary-700 text-white"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              {report ? 'Update Account / Report' : 'Connect Chess Account'}
+            <span className="absolute inset-0 flex items-center justify-center bg-slate-950/55 text-white opacity-0 transition group-hover:opacity-100">
+              <Camera className="h-4 w-4" />
+            </span>
+          </button>
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+              Hi, {firstName}
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-white/60">
+              {profile ? `${profile.platform === 'chess.com' ? 'Chess.com' : 'Lichess'} · ${profile.username}` : 'Connect your chess account to see your games'}
+              {myRank >= 0 && ` · #${myRank + 1} this week`}
+            </p>
+          </div>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          {profile && (
+            <Button type="button" variant="outline" onClick={() => void refreshAnalysis()} disabled={isRefreshing} className="flex-1 sm:flex-none">
+              <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              Sync games
             </Button>
-          </div>
+          )}
+          <Button type="button" onClick={() => setIsReportPopupOpen(true)} className="flex-1 bg-primary-700 text-white hover:bg-primary-800 sm:flex-none">
+            <FileText className="mr-2 h-4 w-4" />
+            New report
+          </Button>
         </div>
+      </header>
 
-        {/* Sync progress */}
-        {progress && (
-          <div className="mt-5 max-w-xl rounded-xl border border-primary-200/80 bg-primary-50/60 p-3 dark:border-primary-900/40 dark:bg-primary-950/20">
-            <div className="flex items-center justify-between text-xs font-semibold text-primary-800 dark:text-emerald-300 mb-1.5">
-              <span>{progress.message}</span>
-              <span>{progress.progress}%</span>
-            </div>
-            <div className="h-2 w-full rounded-full bg-primary-200/80 dark:bg-slate-700">
-              <div
-                className="h-2 rounded-full bg-primary-600 dark:bg-emerald-400 transition-all duration-300"
-                style={{ width: `${progress.progress}%` }}
-              />
-            </div>
+      {progress && (
+        <div className="rounded-xl bg-primary-50 p-3 text-sm text-primary-900 dark:bg-primary-500/15 dark:text-primary-100">
+          <div className="mb-1.5 flex justify-between">
+            <span>{progress.message}</span>
+            <span>{progress.progress}%</span>
           </div>
-        )}
-
-        {/* Feedback messages */}
-        {message && (
-          <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/40">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{message}</span>
+          <div className="h-1.5 rounded-full bg-primary-200 dark:bg-primary-900/60">
+            <div className="h-1.5 rounded-full bg-primary-600" style={{ width: `${progress.progress}%` }} />
           </div>
-        )}
-
-        {error && (
-          <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 p-2.5 rounded-xl border border-rose-200/80 dark:border-rose-900/40">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Loading Skeleton */}
-      {isLoadingProfile && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="mt-4 h-8 w-16" />
-              <Skeleton className="mt-3 h-3 w-28" />
-            </div>
-          ))}
         </div>
       )}
-
-      {/* Rating & Performance KPI Cards */}
-      {!isLoadingProfile && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="Rapid Rating"
-            value={gameStats.rapidRating ? gameStats.rapidRating.toLocaleString() : '—'}
-            change={liveRatings.rapid != null ? 'Live account rating' : 'From recent games'}
-            icon={<TrendingUp className="h-5 w-5" />}
-            iconBg="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
-          />
-          <StatCard
-            title="Blitz Rating"
-            value={gameStats.blitzRating ? gameStats.blitzRating.toLocaleString() : '—'}
-            change={liveRatings.blitz != null ? 'Live blitz rating' : 'Most recent blitz'}
-            icon={<Medal className="h-5 w-5" />}
-            iconBg="bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"
-          />
-          <StatCard
-            title="Puzzle Rating"
-            value={gameStats.puzzleRating ? gameStats.puzzleRating.toLocaleString() : '—'}
-            change={
-              liveRatings.puzzle != null
-                ? profile?.platform === 'chess.com'
-                  ? 'Tactics rating'
-                  : 'Lichess puzzle rating'
-                : 'Puzzles completed'
-            }
-            icon={<Puzzle className="h-5 w-5" />}
-            iconBg="bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400"
-          />
-          <StatCard
-            title="Games Tracked"
-            value={userGames.length.toString()}
-            change={
-              profile?.lastCheckedAt
-                ? `Synced ${new Date(profile.lastCheckedAt).toLocaleDateString()}`
-                : 'Connect account to sync'
-            }
-            icon={<Gamepad2 className="h-5 w-5" />}
-            iconBg="bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400"
-          />
-        </section>
+      {message && (
+        <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" /> {message}
+        </p>
+      )}
+      {error && (
+        <p className="flex items-center gap-2 text-sm text-rose-700 dark:text-rose-300">
+          <AlertCircle className="h-4 w-4" /> {error}
+        </p>
       )}
 
-      {/* Quick Actions Grid */}
-      <section className="space-y-4">
-        <SectionHeader
-          title="Quick Actions"
-          description="Continue your personalized training across key chess disciplines"
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={action.title}
-                type="button"
-                onClick={() => navigate(action.href)}
-                className={`group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/80 ${action.borderHover} cursor-pointer`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${action.color}`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                      {action.badge}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 font-display text-lg font-bold text-slate-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-emerald-400 transition-colors">
-                    {action.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {action.description}
-                  </p>
-                </div>
-
-                <div className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-primary-700 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
-                  <span>Enter</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
+      {/* Numbers in one strip */}
+      <section
+        aria-label="Your numbers"
+        className="grid grid-cols-3 divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03] sm:grid-cols-6 sm:divide-x"
+      >
+        {stats.map(([label, value]) => (
+          <div key={label} className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
+            <p className="text-xs font-medium text-slate-500 dark:text-white/55">{label}</p>
+            <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
+              {isLoadingProfile && (label === 'Rapid' || label === 'Blitz') ? <Skeleton className="h-7 w-14" /> : value}
+            </p>
+          </div>
+        ))}
       </section>
 
-      {/* Game Record & Win/Draw/Loss Summary */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-slate-900/90">
-        <SectionHeader
-          title="Game Record & Performance"
-          description="Aggregated results across your connected chess archives"
-        />
-
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-4">
-          <div className="rounded-xl bg-emerald-50/70 p-4 border border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900/30">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-              Wins
-            </span>
-            <p className="mt-2 font-display text-3xl font-bold text-emerald-900 dark:text-emerald-200 tabular-nums">
-              {gameStats.wins}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/70 dark:bg-slate-800/40 dark:border-slate-700/60">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Draws
-            </span>
-            <p className="mt-2 font-display text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
-              {gameStats.draws}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-rose-50/70 p-4 border border-rose-100 dark:bg-rose-950/20 dark:border-rose-900/30">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
-              Losses
-            </span>
-            <p className="mt-2 font-display text-3xl font-bold text-rose-900 dark:text-rose-200 tabular-nums">
-              {gameStats.losses}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-primary-50/60 p-4 border border-primary-100 dark:bg-primary-950/20 dark:border-primary-900/30 flex flex-col justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-emerald-300">
-              Win Rate
-            </span>
-            <div>
-              <p className="font-display text-3xl font-bold text-primary-900 dark:text-emerald-200 tabular-nums">
-                {gameStats.winRate}%
-              </p>
-              <div className="mt-2 h-2 w-full rounded-full bg-primary-200/70 dark:bg-slate-700 overflow-hidden">
-                <div
-                  className="h-2 rounded-full bg-primary-600 dark:bg-emerald-400"
-                  style={{ width: `${gameStats.winRate}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Previous Games Archive */}
-      <section className="space-y-4">
-        <SectionHeader
-          title="Recent Games Archive"
-          description="Interactive game history from your connected account, newest first"
-        />
-
-        {userGames.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title="No games synced yet"
-            description="Connect your Chess.com or Lichess account to automatically pull your full history and analyze your play."
-            className="border-dashed"
-            action={
-              <Button onClick={() => setIsReportPopupOpen(true)} className="cursor-pointer bg-primary-600 text-white">
-                Connect Account
-              </Button>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-            {userGames.slice(0, 18).map((game: any) => {
-              const result = getGameResult(game);
-              const opponent = getOpponentName(game);
-              const userRating = getUserRating(game);
-              const opponentRating = getOpponentRating(game);
-              const openingName =
-                game.opening?.name && game.opening.name !== 'Unknown'
-                  ? game.opening.name
-                  : null;
-              const timeControl =
-                game.timeControl && game.timeControl !== 'Unknown'
-                  ? game.timeControl
-                  : null;
-
-              const resultBadgeClass =
-                result === 'Win'
-                  ? 'bg-emerald-50 text-emerald-800 ring-emerald-300/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
-                  : result === 'Loss'
-                  ? 'bg-rose-50 text-rose-800 ring-rose-300/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30'
-                  : 'bg-slate-100 text-slate-700 ring-slate-300/80 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700';
-
-              const accentColor =
-                result === 'Win'
-                  ? 'bg-emerald-500'
-                  : result === 'Loss'
-                  ? 'bg-rose-500'
-                  : 'bg-slate-400';
-
-              return (
-                <button
-                  key={game.id}
-                  type="button"
-                  onClick={() => {
-                    persistSelectedGame(game as ChessGame);
-                    navigate(`/game/${encodeURIComponent(game.id)}`, { state: { game } });
-                  }}
-                  className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 pl-6 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-slate-800/80 dark:bg-slate-900/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                >
-                  <span className={`absolute inset-y-0 left-0 w-1 ${accentColor}`} aria-hidden />
-
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-                          {game.date}
-                        </span>
-                        {timeControl && (
-                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            {timeControl}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-2 truncate font-display text-base font-bold text-slate-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-emerald-400 transition-colors">
-                        vs {opponent}
-                      </h3>
-                    </div>
-
-                    <span
-                      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${resultBadgeClass}`}
-                    >
-                      {result}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
+        <div className="min-w-0 space-y-8 lg:space-y-10">
+          {/* What to do next */}
+          <section>
+            <h2 className={sectionTitle}>Keep going</h2>
+            <ul className="mt-3 divide-y divide-slate-200 dark:divide-white/10">
+              {next.map((item) => (
+                <li key={item.title}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(item.href)}
+                    className="group flex w-full min-w-0 items-center gap-3 py-3 text-left sm:gap-4 sm:py-4"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
+                      <item.icon className="h-5 w-5" />
                     </span>
-                  </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900 dark:text-white">{item.title}</span>
+                      <span className="block truncate text-sm text-slate-500 dark:text-white/55">{item.detail}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-primary-700" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-                  {openingName && (
-                    <p className="mt-1.5 truncate text-xs text-slate-600 dark:text-slate-400">
-                      {openingName}
-                    </p>
-                  )}
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <span className="text-slate-500 dark:text-slate-400">You</span>
-                      <p className="font-bold text-slate-900 dark:text-white tabular-nums">
-                        {userRating ? userRating.toLocaleString() : '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 dark:text-slate-400">Opponent</span>
-                      <p className="font-bold text-slate-900 dark:text-white tabular-nums">
-                        {opponentRating ? opponentRating.toLocaleString() : '—'}
-                      </p>
-                    </div>
-                  </div>
+          {/* Report */}
+          <section className={panel}>
+            <div className="flex items-center justify-between">
+              <h2 className={sectionTitle}>Your report</h2>
+              {report && (
+                <button type="button" onClick={() => navigate('/reports')} className="text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">
+                  Full report
                 </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              )}
+            </div>
+            {report ? (
+              <div className="mt-3 space-y-4">
+                <p className="text-sm text-slate-600 dark:text-white/65">
+                  {report.executiveSummary.totalGames} games · {Math.round(report.executiveSummary.averageAccuracy)}% accuracy ·{' '}
+                  {Math.round(report.executiveSummary.winRate)}% wins
+                  {report.executiveSummary.favoriteOpenings[0] && ` · plays ${report.executiveSummary.favoriteOpenings[0]}`}
+                </p>
+                {report.recurringWeaknesses.slice(0, 3).map((weakness, index) => (
+                  <div key={weakness.title} className="flex gap-3">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <p className="font-semibold text-slate-900 dark:text-white">{weakness.title}</p>
+                      <p className="hidden text-sm text-slate-500 dark:text-white/55 sm:line-clamp-2">{weakness.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500 dark:text-white/55">
+                No report yet. Press <b>New report</b> to analyse your recent games.
+              </p>
+            )}
+          </section>
 
-      {/* Sync/Report Modal */}
+          {/* Recent games */}
+          <section className={panel}>
+            <h2 className={sectionTitle}>Recent games</h2>
+            {gamesByNewest.length ? (
+              <ul className="mt-2 divide-y divide-slate-200 dark:divide-white/10">
+                {gamesByNewest.slice(0, 6).map((game, gameIndex) => {
+                  const result = getGameResult(game);
+                  return (
+                    <li key={game.id} className={gameIndex >= 4 ? 'hidden sm:block' : undefined}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          persistSelectedGame(game as ChessGame);
+                          navigate(`/game/${encodeURIComponent(game.id)}`, { state: { game } });
+                        }}
+                        className="flex w-full items-center gap-3 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-white/5"
+                      >
+                        <span
+                          className={`w-12 shrink-0 rounded-full py-0.5 text-center text-xs font-bold ${
+                            result === 'Win'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                              : result === 'Loss'
+                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
+                              : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white/70'
+                          }`}
+                        >
+                          {result}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-medium text-slate-900 dark:text-white">
+                          vs {getOpponentName(game)}
+                          {getOpponentRating(game) ? ` (${getOpponentRating(game)})` : ''}
+                        </span>
+                        <span className="hidden truncate text-slate-500 dark:text-white/50 sm:block sm:max-w-[16rem]">
+                          {game.opening?.name && game.opening.name !== 'Unknown' ? game.opening.name : ''}
+                        </span>
+                        <span className="shrink-0 text-xs text-slate-400">{game.date.slice(5)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500 dark:text-white/55">No games synced yet.</p>
+            )}
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-8 lg:space-y-10">
+          {/* Leaderboard */}
+          <section>
+            <div className="flex items-center justify-between">
+              <h2 className={sectionTitle}>This week</h2>
+              <button type="button" onClick={() => navigate('/leaderboard')} className="text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">
+                Leaderboard
+              </button>
+            </div>
+            {leaders.length ? (
+              <ol className="mt-3 space-y-1">
+                {leaders.slice(0, 5).map((entry, index) => (
+                  <li
+                    key={entry.userId}
+                    className={`${index >= 3 ? 'hidden sm:flex' : 'flex'} items-center gap-3 rounded-lg px-2 py-2 text-sm ${
+                      entry.userId === currentUser?.id ? 'bg-primary-50 dark:bg-primary-500/15' : ''
+                    }`}
+                  >
+                    <span className="w-5 text-center font-bold text-slate-400">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-900 dark:text-white">{entry.displayName}</span>
+                    <span className="tabular-nums text-slate-500 dark:text-white/55">{entry.points}</span>
+                  </li>
+                ))}
+                {myRank >= 5 && (
+                  <li className="flex items-center gap-3 rounded-lg bg-primary-50 px-2 py-2 text-sm dark:bg-primary-500/15">
+                    <span className="w-5 text-center font-bold text-slate-400">{myRank + 1}</span>
+                    <span className="flex-1 font-medium text-slate-900 dark:text-white">You</span>
+                    <span className="tabular-nums text-slate-500">{leaders[myRank].points}</span>
+                  </li>
+                )}
+              </ol>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500 dark:text-white/55">Solve a puzzle to get on the board.</p>
+            )}
+          </section>
+
+          {/* Board look, used on every board */}
+          <section className={panel}>
+            <h2 className={sectionTitle}>Your board</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-white/50">Used on every board in the app.</p>
+            <BoardPicker />
+          </section>
+        </aside>
+      </div>
+
       <ReportPopup
         isOpen={isReportPopupOpen}
         onClose={() => setIsReportPopupOpen(false)}
@@ -889,6 +833,65 @@ const DashboardPage: React.FC = () => {
         message={message}
         error={error}
       />
+    </div>
+  );
+};
+
+/** Board colours and piece set, with a small preview. */
+const BoardPicker: React.FC = () => {
+  const { prefs, setPrefs } = useBoardPrefs();
+  const theme = BOARD_THEMES.find((t) => t.id === prefs.boardTheme) || BOARD_THEMES[0];
+  const vars = {
+    '--pnp-white': theme.whitePiece,
+    '--pnp-black': theme.blackPiece,
+    '--pnp-ink': theme.ink
+  } as React.CSSProperties;
+  const preview: (PieceCode | null)[] = ['br', 'bn', 'bk', null, null, 'wp', 'wq', 'wk'];
+
+  return (
+    <div className="mt-3 space-y-4">
+      <div className="mx-1 grid max-w-xs grid-cols-4 overflow-hidden rounded-xl ring-4" style={{ ...vars, ['--tw-ring-color' as string]: theme.frame }}>
+        {preview.map((piece, index) => (
+          <div
+            key={index}
+            className="flex aspect-square items-center justify-center"
+            style={{ background: (index + Math.floor(index / 4)) % 2 ? theme.dark : theme.light }}
+          >
+            {piece && <PawnsposesPiece piece={piece} set={prefs.pieceSet} className="h-[82%] w-[82%]" />}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Board colours">
+        {BOARD_THEMES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            title={item.name}
+            aria-label={item.name}
+            aria-pressed={item.id === prefs.boardTheme}
+            onClick={() => setPrefs({ boardTheme: item.id })}
+            className={`h-9 w-9 rounded-full border-2 transition ${item.id === prefs.boardTheme ? 'border-slate-900 dark:border-white' : 'border-transparent'}`}
+            style={{ background: `conic-gradient(${item.dark} 25%, ${item.light} 0 50%, ${item.dark} 0 75%, ${item.light} 0)` }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Piece style">
+        {PIECE_SETS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={item.id === prefs.pieceSet}
+            onClick={() => setPrefs({ pieceSet: item.id })}
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              item.id === prefs.pieceSet
+                ? 'border-primary-700 bg-primary-700 text-white'
+                : 'border-slate-200 text-slate-700 hover:border-primary-600 dark:border-white/15 dark:text-white/75'
+            }`}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 };

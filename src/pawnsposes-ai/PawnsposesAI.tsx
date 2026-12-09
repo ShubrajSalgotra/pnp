@@ -109,7 +109,7 @@ function Shell({ initialView, initialModule, links, syncHash, className }: Pawns
 
   const [lbl, h1a, h1b] = HEAD[nav.view];
   const hero = (
-    <header className="pp-hero">
+    <header className={'pp-hero' + (nav.view === 'path' ? ' roomy' : '')}>
       <span className="pp-lbl">{lbl}</span>
       <h1>
         {h1a}
@@ -119,7 +119,7 @@ function Shell({ initialView, initialModule, links, syncHash, className }: Pawns
     </header>
   );
   // These screens place the heading themselves, in the column beside the board.
-  const ownHero = nav.view === 'module' || nav.view === 'placement' || nav.view === 'mypuzzles';
+  const ownHero = nav.view === 'module' || nav.view === 'path' || nav.view === 'placement' || nav.view === 'mypuzzles';
   return (
     <NavCtx.Provider value={api}>
       <div className={'ppai' + (className ? ' ' + className : '')}>
@@ -144,7 +144,7 @@ function Shell({ initialView, initialModule, links, syncHash, className }: Pawns
         </nav>
         {!ownHero && hero}
         <main>
-          {nav.view === 'path' && <PathView />}
+          {nav.view === 'path' && <PathView hero={hero} />}
           {nav.view === 'placement' && <Placement hero={hero} />}
           {nav.view === 'module' && <ModuleView />}
           {nav.view === 'mypuzzles' && <MyPuzzles hero={hero} />}

@@ -123,6 +123,14 @@ export function Board({
   const [sel, setSel] = useState<Square | null>(null);
   const [override, setOverride] = useState<{ sq: Square; to: Square } | null>(null);
   const [shaking, setShaking] = useState<Square | null>(null);
+  // Arrows the player draws with the right mouse button, and a switch that hides every arrow after a tap.
+  const [drawn, setDrawn] = useState<Arrow[]>([]);
+  const [hidden, setHidden] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dragFrom = useRef<Square | null>(null);
+  const arrowKey = (arrows || []).map((a) => a.from + a.to).join();
+  useEffect(() => setDrawn([]), [fen]);
+  useEffect(() => setHidden(false), [fen, arrowKey]);
 
   useEffect(() => setSel(null), [fen, dests]);
 
@@ -152,6 +160,38 @@ export function Board({
   const occupied = useMemo(() => new Set(pieces.map((p) => p.sq)), [pieces]);
   const interactive = !!dests && !locked && !!onMove;
   const targets = sel && dests ? dests[sel] || [] : [];
+
+  const squareAt = (e: React.PointerEvent): Square | null => {
+    const box = rootRef.current?.getBoundingClientRect();
+    if (!box) return null;
+    const x = Math.floor(((e.clientX - box.left) / box.width) * 8);
+    const y = Math.floor(((e.clientY - box.top) / box.height) * 8);
+    return x < 0 || x > 7 || y < 0 || y > 7 ? null : sqAt(x, y);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button === 2) {
+      dragFrom.current = squareAt(e);
+      return;
+    }
+    // A left click or a touch removes the arrows.
+    setDrawn((d) => (d.length ? [] : d));
+    setHidden(true);
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (e.button !== 2) return;
+    const from = dragFrom.current;
+    const to = squareAt(e);
+    dragFrom.current = null;
+    if (!from || !to || from === to) return;
+    setHidden(false);
+    setDrawn((d) =>
+      d.some((a) => a.from === from && a.to === to)
+        ? d.filter((a) => !(a.from === from && a.to === to))
+        : [...d, { from, to, color: '#d9822b' }],
+    );
+  };
 
   function click(q: Square) {
     onSquareClick?.(q);
@@ -192,13 +232,17 @@ export function Board({
 
   return (
     <div
+      ref={rootRef}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onContextMenu={(e) => e.preventDefault()}
       className={'ppb' + (interactive ? ' play' : '') + (onSquareClick ? ' pick' : '') + (className ? ' ' + className : '')}
       role="img"
       aria-label={ariaLabel || 'Chess board'}
     >
       <div className="ppb-sqs">{squares}</div>
       <svg className="ppb-arw" viewBox="0 0 8 8" aria-hidden="true">
-        {(arrows || []).map((a, k) => (
+        {(hidden ? drawn : [...(arrows || []), ...drawn]).map((a, k) => (
           <ArrowShape key={k + a.from + a.to} a={a} xy={xy} />
         ))}
       </svg>

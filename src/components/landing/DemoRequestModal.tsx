@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, Check, CheckCircle2, X } from 'lucide-react';
+import { ArrowRight, Award, Check, CheckCircle2, X } from 'lucide-react';
 
 const COACHING_EMAIL = 'Pawnsposes@gmail.com';
 
@@ -50,20 +50,19 @@ const countryCodes = [
   { code: '+57', name: '🇨🇴 +57' }
 ];
 
+const AGE_GROUPS = ['Under 8', '8–12', '13–17', 'Adult'];
+
 const emptyForm = {
   name: '',
-  email: '',
+  ageGroup: '8–12',
+  chessPlatform: 'Chess.com',
+  chessUsername: '',
   countryCode: '+1',
-  whatsapp: '',
-  ageGroup: 'Under 8',
-  interest: 'Personalized coaching',
-  mode: 'Online',
-  message: ''
+  whatsapp: ''
 };
 
 const fieldClass =
-  'h-10 w-full rounded-lg border-gray-300 bg-white py-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-primary-600 sm:text-sm';
-const labelClass = 'block text-xs font-semibold text-gray-700';
+  'h-11 w-full rounded-xl border-gray-300 bg-white py-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-primary-600 sm:text-sm';
 
 interface DemoRequestModalProps {
   open: boolean;
@@ -95,20 +94,13 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
     setContactError('');
 
     const trimmedName = contactForm.name.trim();
-    const trimmedEmail = contactForm.email.trim();
     const trimmedWhatsapp = contactForm.whatsapp.trim();
+    const trimmedUsername = contactForm.chessUsername.trim();
     const fullWhatsappNumber = `${contactForm.countryCode} ${trimmedWhatsapp}`;
 
-    if (!trimmedName || !trimmedEmail || !trimmedWhatsapp) {
+    if (!trimmedName || !trimmedWhatsapp) {
       setContactStatus('error');
-      setContactError('Please fill in all required fields (Name, Email, and WhatsApp number).');
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      setContactStatus('error');
-      setContactError('Please enter a valid email address (e.g., name@example.com).');
+      setContactError("Please fill in the player's name and a WhatsApp number.");
       return;
     }
 
@@ -119,8 +111,6 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
       return;
     }
 
-    const subject = `Coaching request from ${trimmedName || 'Pawnsposes student'}`;
-
     try {
       const response = await fetch(`https://formsubmit.co/ajax/${COACHING_EMAIL}`, {
         method: 'POST',
@@ -129,17 +119,13 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
           Accept: 'application/json'
         },
         body: JSON.stringify({
-          _subject: subject,
+          _subject: `Free demo request from ${trimmedName}`,
           _template: 'table',
           _captcha: 'false',
-          _replyto: trimmedEmail,
           name: trimmedName,
-          email: trimmedEmail,
-          whatsapp: fullWhatsappNumber,
           ageGroup: contactForm.ageGroup,
-          interest: contactForm.interest,
-          preferredMode: contactForm.mode,
-          message: contactForm.message
+          chessAccount: trimmedUsername ? `${contactForm.chessPlatform}: ${trimmedUsername}` : 'Not given',
+          whatsapp: fullWhatsappNumber
         })
       });
       const result = await response.json();
@@ -152,7 +138,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
       setContactForm(emptyForm);
     } catch (error) {
       console.error(error);
-      setContactError('Please email us directly if this continues.');
+      setContactError('Please message us on WhatsApp if this continues.');
       setContactStatus('error');
     }
   };
@@ -185,9 +171,9 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
             >
               <X className="h-4 w-4" />
             </Dialog.Close>
-            <Dialog.Title className="pr-10 text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Book a free demo</Dialog.Title>
+            <Dialog.Title className="pr-10 text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">Book a free demo class</Dialog.Title>
             <Dialog.Description className="mt-1 pr-8 text-xs leading-5 text-gray-600 sm:text-sm [@media(max-height:680px)]:sr-only">
-              Tell us the level and goals. We will suggest the next step.
+              30 min · 1-on-1 · Google Meet · No payment
             </Dialog.Description>
 
             {contactStatus === 'sent' ? (
@@ -208,114 +194,107 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
               </div>
             ) : (
               <form onSubmit={handleContactSubmit} className="mt-3 sm:mt-4">
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-y-3">
-                  <label className={`${labelClass} col-span-2 sm:col-span-1`}>
-                    Student or parent name <span className="text-red-500">*</span>
-                    <input
-                      required
-                      name="name"
-                      autoComplete="name"
-                      value={contactForm.name}
-                      onChange={updateContactField}
-                      className={`mt-1 ${fieldClass}`}
-                      placeholder="Enter your name"
-                    />
-                  </label>
-                  <label className={`${labelClass} col-span-2 sm:col-span-1`}>
-                    Email <span className="text-red-500">*</span>
-                    <input
-                      required
-                      type="email"
-                      name="email"
-                      autoComplete="email"
-                      value={contactForm.email}
-                      onChange={updateContactField}
-                      className={`mt-1 ${fieldClass}`}
-                      placeholder="you@example.com"
-                    />
-                  </label>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label htmlFor="demo-whatsapp" className={labelClass}>
-                      WhatsApp number <span className="text-red-500">*</span>
-                    </label>
-                    <div className="mt-1 flex">
-                      <select
-                        name="countryCode"
-                        aria-label="Country code"
-                        value={contactForm.countryCode}
-                        onChange={updateContactField}
-                        className="h-10 w-[6.25rem] shrink-0 rounded-l-lg border border-r-0 border-gray-300 bg-gray-50 py-0 pl-2 pr-7 text-sm font-medium text-gray-700 focus:border-primary-600 focus:ring-primary-600"
+                <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary-900">
+                  <Award className="h-4 w-4 flex-shrink-0 text-gold-600" />
+                  Trained a FIDE Master &amp; national medalists
+                </p>
+                <div className="space-y-3">
+                  <input
+                    required
+                    name="name"
+                    aria-label="Player's name"
+                    autoComplete="off"
+                    value={contactForm.name}
+                    onChange={updateContactField}
+                    className={fieldClass}
+                    placeholder="Player's name"
+                  />
+
+                  <div className="grid grid-cols-4 gap-2" role="group" aria-label="Age group">
+                    {AGE_GROUPS.map((age) => (
+                      <button
+                        key={age}
+                        type="button"
+                        aria-pressed={contactForm.ageGroup === age}
+                        onClick={() => setContactForm((current) => ({ ...current, ageGroup: age }))}
+                        className={`h-11 rounded-full border text-sm font-semibold transition ${
+                          contactForm.ageGroup === age
+                            ? 'border-primary-800 bg-primary-800 text-white'
+                            : 'border-gray-300 bg-white text-gray-800 hover:border-primary-700'
+                        }`}
                       >
-                        {countryCodes.map((item, index) => (
-                          <option key={`${item.code}-${index}`} value={item.code}>
-                            {item.name}
-                          </option>
-                        ))}
+                        {age}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div>
+                    <div className="flex">
+                      <select
+                        name="chessPlatform"
+                        aria-label="Chess platform"
+                        value={contactForm.chessPlatform}
+                        onChange={updateContactField}
+                        className="h-11 w-[7.25rem] shrink-0 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 py-0 pl-3 pr-7 text-sm font-semibold text-gray-800 focus:border-primary-600 focus:ring-primary-600"
+                      >
+                        <option>Chess.com</option>
+                        <option>Lichess</option>
                       </select>
                       <input
-                        id="demo-whatsapp"
-                        required
-                        type="tel"
-                        name="whatsapp"
-                        value={contactForm.whatsapp}
+                        name="chessUsername"
+                        aria-label="Chess username (optional)"
+                        autoComplete="off"
+                        value={contactForm.chessUsername}
                         onChange={updateContactField}
                         className={`min-w-0 !rounded-l-none ${fieldClass}`}
-                        placeholder="Mobile number"
+                        placeholder="Username (optional)"
                       />
                     </div>
+                    <p className="mt-1 text-xs text-gray-500">Lets the coach see their games before the class.</p>
                   </div>
-                  <label className={`${labelClass} col-span-1`}>
-                    Age group
-                    <select name="ageGroup" value={contactForm.ageGroup} onChange={updateContactField} className={`mt-1 ${fieldClass}`}>
-                      <option>Under 8</option>
-                      <option>8-12</option>
-                      <option>13-17</option>
-                      <option>Adult learner</option>
-                      <option>Coach or school inquiry</option>
-                    </select>
-                  </label>
-                  <label className={`${labelClass} col-span-1`}>
-                    Class mode
-                    <select name="mode" value={contactForm.mode} onChange={updateContactField} className={`mt-1 ${fieldClass}`}>
-                      <option>Online</option>
-                      <option>In-person</option>
-                      <option>Hybrid</option>
-                      <option>Not sure yet</option>
-                    </select>
-                  </label>
-                  <label className={`${labelClass} col-span-2 sm:col-span-1`}>
-                    Interested in
-                    <select name="interest" value={contactForm.interest} onChange={updateContactField} className={`mt-1 ${fieldClass}`}>
-                      <option>Personalized coaching</option>
-                      <option>Trial class</option>
-                      <option>Tournament preparation</option>
-                      <option>Game analysis session</option>
-                      <option>Group classes</option>
-                    </select>
-                  </label>
-                  <label className={`${labelClass} col-span-2`}>
-                    Message <span className="text-red-500">*</span>
-                    <textarea
-                      required
-                      name="message"
-                      value={contactForm.message}
+
+                  <div className="flex">
+                    <select
+                      name="countryCode"
+                      aria-label="Country code"
+                      value={contactForm.countryCode}
                       onChange={updateContactField}
-                      rows={2}
-                      className="mt-1 block w-full resize-none rounded-lg border-gray-300 text-base text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-primary-600 sm:text-sm"
-                      placeholder="Current level, goals, preferred timings or questions."
+                      className="h-11 w-[6.25rem] shrink-0 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 py-0 pl-3 pr-7 text-sm font-semibold text-gray-800 focus:border-primary-600 focus:ring-primary-600"
+                    >
+                      {countryCodes.map((item, index) => (
+                        <option key={`${item.code}-${index}`} value={item.code}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      type="tel"
+                      name="whatsapp"
+                      aria-label="WhatsApp number"
+                      value={contactForm.whatsapp}
+                      onChange={updateContactField}
+                      className={`min-w-0 !rounded-l-none ${fieldClass}`}
+                      placeholder="WhatsApp number"
                     />
-                  </label>
+                  </div>
                 </div>
 
-                <button type="submit" disabled={contactStatus === 'sending'} className="landing-button-primary mt-3 w-full sm:mt-4">
-                  {contactStatus === 'sending' ? 'Sending...' : 'Send inquiry'}
+                <button
+                  type="submit"
+                  disabled={contactStatus === 'sending'}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#e7ac20] text-base font-bold text-[#2a1d00] transition hover:bg-[#f0b52a] disabled:opacity-60"
+                >
+                  {contactStatus === 'sending' ? 'Sending...' : 'Book my free demo'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <div className="mt-2 text-center text-xs" aria-live="polite">
                   {contactStatus === 'error' ? (
                     <p className="font-medium text-red-600">We could not send this right now. {contactError}</p>
                   ) : (
-                    <p className="text-gray-500">Your inquiry will be sent directly to Pawnsposes.</p>
+                    <p className="text-gray-500">
+                      We'll WhatsApp you to pick a time. Your number is only used for this class.
+                    </p>
                   )}
                 </div>
               </form>

@@ -116,7 +116,7 @@ const LandingPage: React.FC = () => {
             We study how you play, find what is holding you back, and coach you with a clear plan to fix it.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-9">
-            <button type="button" onClick={openDemo} className="landing-button-primary landing-button-large">
+            <button type="button" onClick={openDemo} className="landing-button-primary landing-button-large ">
               Book free demo
               <ArrowRight className="h-4 w-4" />
             </button>

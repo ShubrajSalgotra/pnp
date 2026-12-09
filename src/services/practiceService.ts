@@ -195,7 +195,37 @@ export async function getRecentPracticePuzzleIds(
    LOAD ALL PRACTICE PUZZLES
 ========================================================= */
 
-export async function getPracticePuzzles(): Promise<
+const PUZZLE_CACHE_KEY = "pnp_practice_puzzles_v1";
+const PUZZLE_CACHE_MS = 12 * 60 * 60 * 1000;
+let puzzleMemory: Promise<PracticePuzzle[]> | null = null;
+
+/** The puzzle library, from memory, then the browser cache, then Firestore. */
+export function getPracticePuzzles(): Promise<PracticePuzzle[]> {
+  if (puzzleMemory) return puzzleMemory;
+  try {
+    const saved = JSON.parse(localStorage.getItem(PUZZLE_CACHE_KEY) || "null");
+    if (saved && Date.now() - saved.at < PUZZLE_CACHE_MS && Array.isArray(saved.puzzles) && saved.puzzles.length) {
+      puzzleMemory = Promise.resolve(saved.puzzles as PracticePuzzle[]);
+      return puzzleMemory;
+    }
+  } catch {
+    /* unreadable cache: fetch again */
+  }
+  puzzleMemory = fetchPracticePuzzles().then((puzzles) => {
+    try {
+      localStorage.setItem(PUZZLE_CACHE_KEY, JSON.stringify({ at: Date.now(), puzzles }));
+    } catch {
+      /* storage full: memory cache still works */
+    }
+    return puzzles;
+  });
+  puzzleMemory.catch(() => {
+    puzzleMemory = null;
+  });
+  return puzzleMemory;
+}
+
+async function fetchPracticePuzzles(): Promise<
   PracticePuzzle[]
 > {
   const puzzlesRef = collection(
@@ -909,7 +939,40 @@ console.log(
    LEADERBOARD
 ========================================================= */
 
-export async function getLeaderboard(
+const leaderboardMemory = new Map<string, { at: number; value: Promise<LeaderboardEntry[]> }>();
+
+export function getLeaderboard(
+  period: "weekly" | "monthly" | "allTime",
+  maxResults = 50,
+): Promise<LeaderboardEntry[]> {
+  const key = `${period}:${maxResults}`;
+  const cached = leaderboardMemory.get(key);
+  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.value;
+  const storageKey = `pnp_leaderboard:${key}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (saved && Date.now() - saved.at < 5 * 60 * 1000) {
+      const value = Promise.resolve(saved.entries as LeaderboardEntry[]);
+      leaderboardMemory.set(key, { at: saved.at, value });
+      return value;
+    }
+  } catch {
+    /* fetch again */
+  }
+  const value = fetchLeaderboard(period, maxResults).then((entries) => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), entries }));
+    } catch {
+      /* storage full */
+    }
+    return entries;
+  });
+  leaderboardMemory.set(key, { at: Date.now(), value });
+  value.catch(() => leaderboardMemory.delete(key));
+  return value;
+}
+
+async function fetchLeaderboard(
   period:
     | "weekly"
     | "monthly"

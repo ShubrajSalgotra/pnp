@@ -12,7 +12,8 @@ import { ChessReport } from '../types/report';
 import { profileAnalysisService } from '../services/profileAnalysisService';
 import { userDataService } from '../services/userDataService';
 
-const PuzzlesPage: React.FC = () => {
+/** `direct`: only the trainer, opened on the "fix my weaknesses" set (used as a Practice tab). */
+const PuzzlesPage: React.FC<{ direct?: boolean }> = ({ direct = false }) => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const [gameAnalyses, setGameAnalyses] = useState<GameAnalysis[]>([]);
@@ -66,6 +67,19 @@ const PuzzlesPage: React.FC = () => {
     if (!Number.isFinite(value)) return '—';
     return `${Math.round(value * 10) / 10}%`;
   };
+
+  if (direct) {
+    return (
+      <PuzzleTrainer
+        analysis={trainerAnalysis}
+        platform={profilePlatform}
+        username={profileUsername}
+        games={profileGames}
+        rated={profileRated}
+        initialCategory="fix-weakness"
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">

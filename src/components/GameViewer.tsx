@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useBoardStyle } from '../components/chess/boardStyle';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
@@ -39,6 +40,7 @@ type ViewerMove = {
 const START_FEN = new Chess().fen();
 
 const GameViewer: React.FC<GameViewerProps> = ({ game, analysis, onClose }) => {
+  const boardStyle = useBoardStyle();
   const [currentMoveIndex, setCurrentMoveIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
@@ -188,6 +190,7 @@ const GameViewer: React.FC<GameViewerProps> = ({ game, analysis, onClose }) => {
               <div className="aspect-square max-w-lg mx-auto">
                 <Chessboard
                   options={{
+                    ...boardStyle.options,
                     position: positionFen,
                     boardOrientation: boardOrientation,
                     allowDragging: false,

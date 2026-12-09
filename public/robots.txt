@@ -1,0 +1,17 @@
+# Public pages are open to search engines. The signed-in app is private.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /game/
+Disallow: /analyze
+Disallow: /practice
+Disallow: /leaderboard
+Disallow: /puzzles
+Disallow: /study
+Disallow: /reports
+Disallow: /profile
+Disallow: /premium
+Disallow: /settings
+Disallow: /board-preview
+
+Sitemap: https://pawnsposes.com/sitemap.xml

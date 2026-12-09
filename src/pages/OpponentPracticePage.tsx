@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardStyle } from '../components/chess/boardStyle';
 import { useNavigate } from 'react-router-dom';
 import { Chess, type Square } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -30,6 +31,7 @@ type GameStatus = 'setup' | 'playing' | 'ended';
 const BOT_THINK_DELAY_MS = 450;
 
 const OpponentPracticePage: React.FC = () => {
+  const boardStyle = useBoardStyle();
   const navigate = useNavigate();
   const { playFromMove, playIllegal } = useChessSounds();
 
@@ -577,6 +579,7 @@ const OpponentPracticePage: React.FC = () => {
                   <Chessboard
                     options={{
                       ...boardOptions,
+                      ...boardStyle.options,
                       boardOrientation: boardOrientation,
                     }}
                   />

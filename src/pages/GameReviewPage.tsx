@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardStyle } from '../components/chess/boardStyle';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -304,6 +305,7 @@ const ClassificationBadge: React.FC<{
 };
 
 const GameReviewPage: React.FC = () => {
+  const boardStyle = useBoardStyle();
   const { gameId } = useParams<{ gameId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1090,6 +1092,7 @@ const GameReviewPage: React.FC = () => {
                 <Chessboard
                   options={{
                     ...boardOptions,
+                    ...boardStyle.options,
                     boardOrientation,
                     arrows: boardArrows,
                   }}

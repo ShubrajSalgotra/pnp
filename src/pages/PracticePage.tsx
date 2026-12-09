@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import PuzzlesPage from './PuzzlesPage';
 import {
   getPracticePuzzles,
   getRecentPracticePuzzleIds,
@@ -13,7 +15,8 @@ import { Button } from '../components/ui/Button';
 
 const SESSION_PUZZLES = 20;
 
-const PracticePage: React.FC = () => {
+/** Puzzles picked for the player's rating from the shared puzzle library. */
+const RatingPractice: React.FC = () => {
   const [puzzles, setPuzzles] = useState<PracticePuzzle[]>([]);
   const [currentPuzzle, setCurrentPuzzle] = useState<PracticePuzzle | null>(null);
   const [userRating, setUserRating] = useState(1200);
@@ -147,6 +150,53 @@ const PracticePage: React.FC = () => {
       onBack={handleBack}
       onNext={handleNext}
     />
+  );
+};
+
+const TABS = [
+  { id: 'rating', label: 'For My Rating' },
+  { id: 'games', label: 'From My Games (Blunder Fix)' }
+] as const;
+
+/** Practice has two sources: rated library puzzles, and puzzles made from the player's own mistakes. */
+const PracticePage: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'games' ? 'games' : 'rating';
+
+  return (
+    <div className="mx-auto w-full max-w-6xl">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+            {tab === 'rating' ? 'Puzzles matched to your rating' : 'Fix the mistakes from your games'}
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-white/60 sm:text-sm">
+            {tab === 'rating'
+              ? 'Solve to earn coins. When a puzzle is done, play on and the engine analyses every move.'
+              : 'Positions from your own games where a better move was missed.'}
+          </p>
+        </div>
+        <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setParams(item.id === 'rating' ? {} : { tab: item.id }, { replace: true })}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                tab === item.id
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === 'rating' ? <RatingPractice /> : <PuzzlesPage direct />}
+    </div>
   );
 };
 

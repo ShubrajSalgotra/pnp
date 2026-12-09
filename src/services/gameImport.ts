@@ -112,7 +112,8 @@ class GameImportService {
     count = 20,
     rated?: boolean,
     allGames = false,
-    onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void
+    onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void,
+    sinceMs?: number
   ): Promise<ChessGame[]> {
     const allFetched: ChessGame[] = [];
     const seenIds = new Set<string>();
@@ -136,6 +137,10 @@ class GameImportService {
         url += `&rated=${rated}`;
       }
       
+      if (sinceMs) {
+        url += `&since=${sinceMs}`;
+      }
+
       if (until) {
         url += `&until=${until}`;
       }
@@ -258,7 +263,8 @@ class GameImportService {
     count = 20,
     rated?: boolean,
     allGames = false,
-    onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void
+    onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void,
+    sinceMs?: number
   ): Promise<ChessGame[]> {
     // Get user's current games archive
     const archiveResponse = await fetch(`${CHESS_COM_API_BASE}/player/${username}/games/archives`);
@@ -282,7 +288,11 @@ class GameImportService {
     // Newest first. Keep walking older months until we have enough games
     // (or exhaust history). Previously we only opened ~3 recent archives, which
     // returned far fewer than requested when the opponent was recently inactive.
-    const archivesNewestFirst = [...archives].reverse();
+    // Archive URLs end in /YYYY/MM, so a date limit can skip whole months.
+    const sinceMonth = sinceMs ? new Date(sinceMs).toISOString().slice(0, 7) : '';
+    const archivesNewestFirst = [...archives]
+      .reverse()
+      .filter((url) => !sinceMonth || url.slice(-7).replace('/', '-') >= sinceMonth);
     const fetchedGames: any[] = [];
     
     console.log(
@@ -312,7 +322,7 @@ class GameImportService {
         }
 
         const gamesData = await gamesResponse.json();
-        const games = gamesData.games || [];
+        const games = (gamesData.games || []).filter((g: any) => !sinceMs || g.end_time * 1000 >= sinceMs);
         
         let filteredGames = games;
         if (rated !== undefined) {
@@ -399,7 +409,14 @@ class GameImportService {
 
   async importGames(request: ImportGameRequest): Promise<ImportGameResponse> {
     try {
-      const { platform, username, count = 20, rated, allGames = false, onProgress } = request;
+      const { platform, username, count = 20, rated, allGames = false, onProgress, sinceMonths } = request;
+      const sinceMs = sinceMonths
+        ? (() => {
+            const d = new Date();
+            d.setMonth(d.getMonth() - sinceMonths);
+            return d.getTime();
+          })()
+        : undefined;
       
       // Validate count (full-history imports skip the capped limit)
       if (!allGames && count > 500) {
@@ -420,8 +437,8 @@ class GameImportService {
         : Math.max(30000, count * 100);
       
       const importPromise = platform === 'lichess' 
-        ? this.fetchLichessGames(username, count, rated, allGames, onProgress)
-        : this.fetchChessComGames(username, count, rated, allGames, onProgress);
+        ? this.fetchLichessGames(username, count, rated, allGames, onProgress, sinceMs)
+        : this.fetchChessComGames(username, count, rated, allGames, onProgress, sinceMs);
       
       const timeoutPromise = new Promise<never>((_, reject) => {
         setTimeout(() => {
