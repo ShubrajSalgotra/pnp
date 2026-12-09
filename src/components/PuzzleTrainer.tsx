@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
+import { BOARD_FRAME_INSET } from './chess/boardStyle';
 import { buzz, celebrate } from '../utils/puzzleFx';
 import type { PuzzleTrainingCategory as StartCategory } from '../types/puzzle';
 import { useBoardStyle } from '../components/chess/boardStyle';
@@ -750,6 +752,10 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
     extraSquareStyles,
     onMove: applyPuzzleMove,
   });
+  const boardTouch = useBoardTouchTap(boardOrientation, fen, (square, piece) =>
+    boardOptions.onSquareClick({ square, piece: piece as never }),
+    BOARD_FRAME_INSET
+  );
 
   const boardArrows = useMemo(() => {
     if (isExploring && exploreCandidates.length > 0) {
@@ -1060,8 +1066,9 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
                 <span className="min-w-0 truncate">{status}</span>
               </div>
 
-              <div ref={boardBoxRef} className="relative mx-auto aspect-square max-w-xl lg:max-w-[max(20rem,min(42rem,calc(100vh-15rem)))]">
-                <div className="review-chessboard h-full w-full overflow-hidden rounded-sm border border-[#8b5a2b]/70 shadow-elevated">
+              <div ref={boardBoxRef} className="relative mx-auto aspect-square max-w-xl lg:max-w-[max(20rem,min(52rem,calc(100vh-11rem)))]">
+                <div {...boardTouch} className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
+                style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}>
                   <Chessboard
                     options={{
                       ...boardOptions,

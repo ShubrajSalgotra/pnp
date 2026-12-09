@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
+import { BOARD_FRAME_INSET } from '../components/chess/boardStyle';
 import { useBoardStyle } from '../components/chess/boardStyle';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
@@ -621,6 +623,10 @@ const GameReviewPage: React.FC = () => {
     lastMove: boardLastMove,
     onMove: applyBoardMove,
   });
+  const boardTouch = useBoardTouchTap(boardOrientation, positionFen, (square, piece) =>
+    boardOptions.onSquareClick({ square, piece: piece as never }),
+    BOARD_FRAME_INSET
+  );
 
   useEffect(() => {
     moveSoundKeyRef.current = '';
@@ -1088,7 +1094,8 @@ const GameReviewPage: React.FC = () => {
 
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             <div className="relative aspect-square h-full max-h-full w-auto max-w-full">
-              <div className="review-chessboard h-full w-full overflow-hidden rounded-sm border border-[#8b5a2b]/70 shadow-elevated">
+              <div {...boardTouch} className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
+                style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}>
                 <Chessboard
                   options={{
                     ...boardOptions,

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { PawnsposesPiece } from '../components/chess/PawnsposesPiece';
 import { useSearchParams } from 'react-router-dom';
 import PuzzlesPage from './PuzzlesPage';
 import {
@@ -16,7 +17,7 @@ import { Button } from '../components/ui/Button';
 const SESSION_PUZZLES = 20;
 
 /** Puzzles picked for the player's rating from the shared puzzle library. */
-const RatingPractice: React.FC = () => {
+const RatingPractice: React.FC<{ switcher: React.ReactNode }> = ({ switcher }) => {
   const [puzzles, setPuzzles] = useState<PracticePuzzle[]>([]);
   const [currentPuzzle, setCurrentPuzzle] = useState<PracticePuzzle | null>(null);
   const [userRating, setUserRating] = useState(1200);
@@ -107,9 +108,20 @@ const RatingPractice: React.FC = () => {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center space-y-4 text-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-3 border-slate-200 border-t-primary-600 dark:border-slate-800 dark:border-t-emerald-400" />
-        <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-          Preparing your next tactical challenge…
+        <div className="mb-4">{switcher}</div>
+        <div className="pz-loader" aria-hidden="true">
+          <div className="pz-loader-strip">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={i % 2 ? 'dark' : 'light'} />
+            ))}
+          </div>
+          <div className="pz-loader-knight">
+            <PawnsposesPiece piece="wn" fit className="h-full w-full" />
+          </div>
+          <div className="pz-loader-shadow" />
+        </div>
+        <p role="status" className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+          Setting up your next puzzle<span className="pz-dots" />
         </p>
       </div>
     );
@@ -118,6 +130,7 @@ const RatingPractice: React.FC = () => {
   if (error || !currentPuzzle) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
+        <div className="mb-4 flex justify-center">{switcher}</div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-8 shadow-sm dark:border-slate-800/80 dark:bg-slate-900/90">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400">
             <AlertCircle className="h-6 w-6" />
@@ -149,13 +162,14 @@ const RatingPractice: React.FC = () => {
       hasNextPuzzle={puzzles.length > 1}
       onBack={handleBack}
       onNext={handleNext}
+      topSlot={switcher}
     />
   );
 };
 
 const TABS = [
   { id: 'rating', label: 'For My Rating' },
-  { id: 'games', label: 'From My Games (Blunder Fix)' }
+  { id: 'games', label: 'From My Games' }
 ] as const;
 
 /** Practice has two sources: rated library puzzles, and puzzles made from the player's own mistakes. */
@@ -163,34 +177,44 @@ const PracticePage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'games' ? 'games' : 'rating';
 
+  const switcher = (
+    <div className="flex w-full rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
+      {TABS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={tab === item.id}
+          onClick={() => setParams(item.id === 'rating' ? {} : { tab: item.id }, { replace: true })}
+          className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition ${
+            tab === item.id
+              ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+              : 'text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white'
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab === 'rating') {
+    return (
+      <div className="mx-auto w-full max-w-[1600px]">
+        <RatingPractice switcher={switcher} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
-            {tab === 'rating' ? 'Puzzles matched to your rating' : 'Fix the mistakes from your games'}
-          </h1>
-        </div>
-        <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => setParams(item.id === 'rating' ? {} : { tab: item.id }, { replace: true })}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                tab === item.id
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+          Fix the mistakes from your games
+        </h1>
+        <div className="w-full max-w-sm">{switcher}</div>
       </div>
-      {tab === 'rating' ? <RatingPractice /> : <PuzzlesPage direct />}
+      <PuzzlesPage direct />
     </div>
   );
 };

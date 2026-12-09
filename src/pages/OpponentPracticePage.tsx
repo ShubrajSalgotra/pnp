@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
+import { BOARD_FRAME_INSET } from '../components/chess/boardStyle';
 import { useBoardStyle } from '../components/chess/boardStyle';
 import { useNavigate } from 'react-router-dom';
 import { Chess, type Square } from 'chess.js';
@@ -371,6 +373,10 @@ const OpponentPracticePage: React.FC = () => {
     lastMove: currentLastMove,
     onMove: handlePlayerMove,
   });
+  const boardTouch = useBoardTouchTap(boardOrientation, currentFen, (square, piece) =>
+    boardOptions.onSquareClick({ square, piece: piece as never }),
+    BOARD_FRAME_INSET
+  );
 
   const movePairs = useMemo(() => {
     const pairs: Array<{
@@ -474,43 +480,45 @@ const OpponentPracticePage: React.FC = () => {
       className={`section-shell ${
         status === 'setup'
           ? 'space-y-8 py-8'
-          : 'space-y-3 py-0 lg:flex lg:h-[calc(100dvh-8rem)] lg:flex-col lg:gap-10 lg:overflow-hidden lg:space-y-0'
+          : 'space-y-3 py-0 lg:flex lg:h-[calc(100dvh-8rem)] lg:flex-col lg:gap-3 lg:overflow-hidden lg:space-y-0'
       }`}
     >
-      <section className={`aurora-panel ${status === 'setup' ? '' : 'lg:shrink-0'}`}>
-        <button
-          type="button"
-          onClick={() => navigate('/analyze')}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-400 dark:hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to dossiers
-        </button>
-        <p className={`text-xs font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300 ${status === 'setup' ? 'mt-4' : 'mt-1'}`}>
-          Practice
-        </p>
-        <h1 className={`font-display font-semibold tracking-tight text-slate-900 dark:text-white ${status === 'setup' ? 'mt-2 text-3xl' : 'mt-0.5 text-2xl'}`}>
-          vs {report.username}
-        </h1>
-        <p className={`max-w-2xl text-slate-600 dark:text-slate-400 ${status === 'setup' ? 'mt-2 text-sm leading-6' : 'mt-1 line-clamp-1 text-xs leading-4'}`}>
-          {bot
-            ? `Opponent moves indexed from ${bot.book.gamesUsed} of ${bot.book.gamesScanned ?? bot.book.gamesUsed} games as ${opponentColor === 'w' ? 'White' : 'Black'} (${bot.book.movesIndexed} moves). Stockfish fills positions with no history.`
-            : 'Choose your color first. We’ll fetch the complete game history for the side the bot will play.'}
-          {bot &&
-            ` Out of book, the engine aims for about ${bot.targetElo} Elo${
-              bot.ratingSource === 'live'
-                ? ' (their live rating)'
-                : bot.ratingSource === 'games'
-                  ? ' (from recent games)'
-                  : bot.ratingSource === 'report'
-                    ? ' (from the report estimate)'
-                    : ''
-            }${bot.targetElo < 1320 ? ' — Stockfish’s floor is 1320, so we add extra weaker moves to match lower ratings.' : ''}.`}
-        </p>
-        {engineError && (
-          <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">{engineError}</p>
-        )}
-      </section>
+      {status === 'setup' && (
+        <section className={`aurora-panel ${status === 'setup' ? '' : 'lg:shrink-0'}`}>
+          <button
+            type="button"
+            onClick={() => navigate('/analyze')}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-400 dark:hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to dossiers
+          </button>
+          <p className={`text-xs font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300 ${status === 'setup' ? 'mt-4' : 'mt-1'}`}>
+            Practice
+          </p>
+          <h1 className={`font-display font-semibold tracking-tight text-slate-900 dark:text-white ${status === 'setup' ? 'mt-2 text-3xl' : 'mt-0.5 text-2xl'}`}>
+            vs {report.username}
+          </h1>
+          <p className={`max-w-2xl text-slate-600 dark:text-slate-400 ${status === 'setup' ? 'mt-2 text-sm leading-6' : 'mt-1 line-clamp-1 text-xs leading-4'}`}>
+            {bot
+              ? `Opponent moves indexed from ${bot.book.gamesUsed} of ${bot.book.gamesScanned ?? bot.book.gamesUsed} games as ${opponentColor === 'w' ? 'White' : 'Black'} (${bot.book.movesIndexed} moves). Stockfish fills positions with no history.`
+              : 'Choose your color first. We’ll fetch the complete game history for the side the bot will play.'}
+            {bot &&
+              ` Out of book, the engine aims for about ${bot.targetElo} Elo${
+                bot.ratingSource === 'live'
+                  ? ' (their live rating)'
+                  : bot.ratingSource === 'games'
+                    ? ' (from recent games)'
+                    : bot.ratingSource === 'report'
+                      ? ' (from the report estimate)'
+                      : ''
+              }${bot.targetElo < 1320 ? ' — Stockfish’s floor is 1320, so we add extra weaker moves to match lower ratings.' : ''}.`}
+          </p>
+          {engineError && (
+            <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">{engineError}</p>
+          )}
+        </section>
+      )}
 
       {status === 'setup' ? (
         <section className="mx-auto max-w-3xl space-y-6 rounded-3xl border border-primary-100 bg-gradient-to-br from-white via-primary-50/60 to-white p-6 shadow-sm dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 sm:p-8">
@@ -568,14 +576,14 @@ const OpponentPracticePage: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1.4fr)_25rem] lg:items-stretch">
+        <section className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-stretch">
           <div className="flex min-h-0 flex-col mt- gap-3 lg:mt-0">
             <div className="relative mx-auto flex min-h-0 w-full flex-1 items-center justify-center">
               <div
-                className="relative aspect-square max-w-full"
-                style={{ width: 'min(100%, calc(100dvh - 17rem))' }}
+                className="relative aspect-square w-full max-w-full lg:h-full lg:max-h-full lg:w-auto"
               >
-                <div className="review-chessboard h-full w-full overflow-hidden rounded-sm border border-[#8b5a2b]/70 shadow-elevated">
+                <div {...boardTouch} className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
+                style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}>
                   <Chessboard
                     options={{
                       ...boardOptions,
@@ -597,55 +605,43 @@ const OpponentPracticePage: React.FC = () => {
             {/* Navigation Controls */}
            
 
-           <div className=" mt-5 flex shrink-0 items-center justify-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => goToMove(0)}
-                disabled={historyIndex === 0 || isBotThinking}
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                aria-label="Start"
-              >
-                <SkipBack className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={stepBack}
-                disabled={historyIndex === 0 || isBotThinking}
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                aria-label="Previous move (left arrow key)"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setBoardOrientation((prev) => (prev === 'white' ? 'black' : 'white'))}
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                aria-label="Flip board"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={stepForward}
-                disabled={historyIndex === history.length - 1 || isBotThinking}
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                aria-label="Next move (right arrow key)"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => goToMove(history.length - 1)}
-                disabled={historyIndex === history.length - 1 || isBotThinking}
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                aria-label="End"
-              >
-                <SkipForward className="h-4 w-4" />
-              </button>
-            </div>
           </div>
 
           <aside className="flex min-h-0 flex-col gap-3 lg:min-h-0">
+  <section className="shrink-0">
+    <button
+      type="button"
+      onClick={() => navigate('/analyze')}
+      className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-400 dark:hover:text-white"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Back to dossiers
+    </button>
+    <p className={`text-xs font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300 ${'mt-1'}`}>
+      Practice
+    </p>
+    <h1 className={`font-display font-semibold tracking-tight text-slate-900 dark:text-white ${'mt-0.5 text-2xl'}`}>
+      vs {report.username}
+    </h1>
+    <p className={`max-w-2xl text-slate-600 dark:text-slate-400 ${'mt-1 line-clamp-2 text-xs leading-4'}`}>
+      {bot
+        ? `Opponent moves indexed from ${bot.book.gamesUsed} of ${bot.book.gamesScanned ?? bot.book.gamesUsed} games as ${opponentColor === 'w' ? 'White' : 'Black'} (${bot.book.movesIndexed} moves). Stockfish fills positions with no history.`
+        : 'Choose your color first. We’ll fetch the complete game history for the side the bot will play.'}
+      {bot &&
+        ` Out of book, the engine aims for about ${bot.targetElo} Elo${
+          bot.ratingSource === 'live'
+            ? ' (their live rating)'
+            : bot.ratingSource === 'games'
+              ? ' (from recent games)'
+              : bot.ratingSource === 'report'
+                ? ' (from the report estimate)'
+                : ''
+        }${bot.targetElo < 1320 ? ' — Stockfish’s floor is 1320, so we add extra weaker moves to match lower ratings.' : ''}.`}
+    </p>
+    {engineError && (
+      <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">{engineError}</p>
+    )}
+  </section>
             <div className="shrink-0">
               <p className="text-xs uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">
                 Status
@@ -831,6 +827,54 @@ const OpponentPracticePage: React.FC = () => {
               </div>
             </div>
 
+            <div className="mt-auto flex shrink-0 justify-end">
+           <div className=" flex shrink-0 items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => goToMove(0)}
+                disabled={historyIndex === 0 || isBotThinking}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label="Start"
+              >
+                <SkipBack className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={stepBack}
+                disabled={historyIndex === 0 || isBotThinking}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label="Previous move (left arrow key)"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoardOrientation((prev) => (prev === 'white' ? 'black' : 'white'))}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label="Flip board"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={stepForward}
+                disabled={historyIndex === history.length - 1 || isBotThinking}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label="Next move (right arrow key)"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goToMove(history.length - 1)}
+                disabled={historyIndex === history.length - 1 || isBotThinking}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-primary-200 text-slate-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label="End"
+              >
+                <SkipForward className="h-4 w-4" />
+              </button>
+            </div>
+            </div>
           </aside>
         </section>
       )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useBoardTouchTap } from '../../hooks/useBoardTouchTap';
 import { cn } from '../../utils/cn';
-import { useBoardStyle } from './boardStyle';
+import { BOARD_FRAME_INSET, useBoardStyle } from './boardStyle';
 import { Chessboard, type Arrow } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import {
@@ -71,6 +72,16 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
 }) => {
   // Square colours and pieces follow the board the player chose on the dashboard.
   const boardStyle = useBoardStyle();
+  const touch = useBoardTouchTap(
+    boardOrientation,
+    fen,
+    (square, piece) => {
+      if (!isInteractive) return;
+      if (piece && onPieceClick) onPieceClick(square);
+      else onSquareClick?.(square);
+    },
+    BOARD_FRAME_INSET
+  );
   // Squares the player lights up with a right click (a right-drag draws an arrow instead).
   const [redSquares, setRedSquares] = useState<string[]>([]);
   const rightDownSquare = useRef<string | null>(null);
@@ -209,14 +220,10 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
 
   const squareFromPointer = (event: React.MouseEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    const column = Math.max(
-      0,
-      Math.min(7, Math.floor(((event.clientX - bounds.left) / bounds.width) * 8))
-    );
-    const row = Math.max(
-      0,
-      Math.min(7, Math.floor(((event.clientY - bounds.top) / bounds.height) * 8))
-    );
+    const inset = bounds.width * BOARD_FRAME_INSET;
+    const inner = bounds.width - inset * 2;
+    const column = Math.max(0, Math.min(7, Math.floor(((event.clientX - bounds.left - inset) / inner) * 8)));
+    const row = Math.max(0, Math.min(7, Math.floor(((event.clientY - bounds.top - inset) / inner) * 8)));
     const fileIndex = boardOrientation === 'white' ? column : 7 - column;
     const rank = boardOrientation === 'white' ? 7 - row : row;
     return `${String.fromCharCode(97 + fileIndex)}${rank + 1}`;
@@ -261,7 +268,11 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
 
   const boardContent = (
     <div
-      className="relative h-full w-full rounded-2xl overflow-hidden review-chessboard shadow-2xl ring-1 ring-white/10"
+      className="relative h-full w-full rounded-[1.1rem] overflow-hidden review-chessboard shadow-2xl"
+      style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}
+      onPointerDown={touch.onPointerDown}
+      onPointerUp={touch.onPointerUp}
+      onClickCapture={touch.onClickCapture}
       onMouseDown={handleBoardMouseDown}
       onMouseUp={handleBoardMouseUp}
       onContextMenu={handleBoardContextMenu}
@@ -305,7 +316,7 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
             cursor: 'grabbing',
           },
           boardStyle: {
-            borderRadius: '1rem',
+            borderRadius: '0.5rem',
             width: '100%',
             height: '100%',
             touchAction: 'none',
@@ -335,7 +346,7 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
   );
 
   return (
-    <div className={cn('relative mx-auto w-full select-none max-w-[560px]', className)}>
+    <div className={cn('relative mx-auto w-full select-none max-w-[760px]', className)}>
       {showExternalCoordinates ? (
         <div className="flex flex-col items-center w-full">
           <div className="flex items-stretch w-full">
