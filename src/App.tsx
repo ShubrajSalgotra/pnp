@@ -15,6 +15,8 @@ import RegisterPage from './pages/RegisterPage';
 
 // Code-split pages for performance
 const LearnPage = lazy(() => import('./pages/LearnPage'));
+const TermsPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.PrivacyPage })));
 const PracticeHubPage = lazy(() => import('./pages/PracticeHubPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const GameAnalysisPage = lazy(() => import('./pages/GameAnalysisPage'));
@@ -35,13 +37,19 @@ const RouteFallback: React.FC = () => (
   </div>
 );
 
-// Protected Student Route: wraps authenticated views in the persistent AppLayout shell
+// Protected Student Route: signed-in pages only (the sidebar frame is added by AppShell)
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
   if (!currentUser) {
     return <Navigate to="/login" />;
   }
-  return <AppLayout>{children}</AppLayout>;
+  return <>{children}</>;
+};
+
+// Signed-in visitors go straight to their dashboard instead of the landing page.
+const LandingRoute: React.FC = () => {
+  const { currentUser } = useAuth();
+  return currentUser ? <Navigate to="/dashboard" replace /> : <LandingPage />;
 };
 
 // Public Route Component (redirect to dashboard if logged in)
@@ -60,7 +68,7 @@ const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const isLandingPage = location.pathname === '/';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-  const isOpenPage = location.pathname === '/learn' || location.pathname === '/practice-hub';
+  const isOpenPage = ['/learn', '/practice-hub', '/terms', '/privacy'].includes(location.pathname);
   const isPublicView = !currentUser || isLandingPage || isAuthPage || isOpenPage;
 
   // The landing and sign-in pages are always light; the saved theme applies after login.
@@ -69,146 +77,159 @@ const AppShell: React.FC = () => {
     setForceLight(isPublicView);
   }, [isPublicView, setForceLight]);
 
+  // Signed-in students get the sidebar on every page. Sign-in pages keep the plain navbar.
+  const inApp = Boolean(currentUser) && !isAuthPage;
+
+  const routes = (
+    <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/" element={<LandingRoute />} />
+          <Route path="/board-preview" element={<BoardDesignPreview />} />
+          <Route path="/board-preview-3d" element={<Board3DPreview />} />
+          <Route path="/learn" element={<LearnPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/practice-hub" element={<PracticeHubPage />} />
+          <Route
+            path="/login"
+            element={
+              <PublicRoute>
+                <LoginPage />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicRoute>
+                <RegisterPage />
+              </PublicRoute>
+            }
+          />
+  
+          {/* Protected Student Routes (with persistent sidebar layout) */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/game/:gameId"
+            element={
+              <ProtectedRoute>
+                <GameReviewPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/analyze"
+            element={
+              <ProtectedRoute>
+                <GameAnalysisPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/analyze/practice"
+            element={
+              <ProtectedRoute>
+                <OpponentPracticePage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/practice"
+            element={
+              <ProtectedRoute>
+                <PracticePage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/leaderboard"
+            element={
+              <ProtectedRoute>
+                <LeaderboardPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route path="/puzzles" element={<Navigate to="/practice?tab=games" replace />} />
+  
+          <Route
+            path="/study"
+            element={
+              <ProtectedRoute>
+                <StudyPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route
+            path="/premium"
+            element={
+              <ProtectedRoute>
+                <PremiumPage />
+              </ProtectedRoute>
+            }
+          />
+  
+          <Route path="/settings" element={<Navigate to="/profile" replace />} />
+  
+          {/* Catch all route */}
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </Suspense>
+  );
+
   return (
     <div className="app-canvas min-h-screen">
       <PageMeta />
-      {/* Show floating top Navbar only on landing & auth pages, or when unauthenticated */}
-      <Navbar />
-
-      <div
-        className={
-          [
-            !isLandingPage ? 'pt-[4.75rem] sm:pt-20' : '',
-            // Space for the mobile bottom bar
-            !currentUser ? 'pb-16 sm:pb-0' : ''
-          ].join(' ').trim() || undefined
-        }
-      >
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/board-preview" element={<BoardDesignPreview />} />
-            <Route path="/board-preview-3d" element={<Board3DPreview />} />
-            <Route path="/learn" element={<LearnPage />} />
-            <Route path="/practice-hub" element={<PracticeHubPage />} />
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <LoginPage />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/register"
-              element={
-                <PublicRoute>
-                  <RegisterPage />
-                </PublicRoute>
-              }
-            />
-
-            {/* Protected Student Routes (with persistent sidebar layout) */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/game/:gameId"
-              element={
-                <ProtectedRoute>
-                  <GameReviewPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/analyze"
-              element={
-                <ProtectedRoute>
-                  <GameAnalysisPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/analyze/practice"
-              element={
-                <ProtectedRoute>
-                  <OpponentPracticePage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/practice"
-              element={
-                <ProtectedRoute>
-                  <PracticePage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/leaderboard"
-              element={
-                <ProtectedRoute>
-                  <LeaderboardPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route path="/puzzles" element={<Navigate to="/practice?tab=games" replace />} />
-
-            <Route
-              path="/study"
-              element={
-                <ProtectedRoute>
-                  <StudyPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/reports"
-              element={
-                <ProtectedRoute>
-                  <ReportsPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/profile"
-              element={
-                <ProtectedRoute>
-                  <ProfilePage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/premium"
-              element={
-                <ProtectedRoute>
-                  <PremiumPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route path="/settings" element={<Navigate to="/profile" replace />} />
-
-            {/* Catch all route */}
-            <Route path="*" element={<Navigate to="/" />} />
-          </Routes>
-        </Suspense>
-      </div>
+      {inApp ? (
+        <AppLayout>{routes}</AppLayout>
+      ) : (
+        <>
+          <Navbar />
+          <div
+            className={
+              [
+                !isLandingPage ? 'pt-14 sm:pt-16' : '',
+                // Space for the mobile bottom bar
+                !currentUser ? 'pb-16 sm:pb-0' : ''
+              ].join(' ').trim() || undefined
+            }
+          >
+            {routes}
+          </div>
+        </>
+      )}
       <ChatAssistant />
     </div>
   );

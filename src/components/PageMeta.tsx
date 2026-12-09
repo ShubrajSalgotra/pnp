@@ -17,9 +17,22 @@ const INDEXED: Record<string, Meta> = {
       'Chess coaching built on your own games. Book a free demo class, get game analysis, puzzles and a clear improvement plan for kids, tournament players and adults.'
   },
   '/learn': {
-    title: 'Learn Chess Free: Lessons, Puzzles & Placement Test | Pawnsposes',
+    title: 'Learn Chess Free: Lessons, Examples & Quizzes | Pawnsposes',
     description:
-      'A free chess course from first move to FIDE events: 4 levels and 18 modules with lessons, board examples, practice puzzles and quizzes. Take the placement test to find your level.'
+      'A free chess course from first move to FIDE events: 4 levels and 18 topics with lessons, board examples, practice and quizzes. Pick your level and learn at your own pace.'
+  },
+  '/practice-hub': {
+    title: 'Free Chess Puzzles by Topic | Pawnsposes',
+    description:
+      'Practise free chess puzzles by topic and rating: checkmates, forks, pins, skewers and more. Find the best move, get hints, and let the engine check your ideas.'
+  },
+  '/terms': {
+    title: 'Terms of Service | Pawnsposes',
+    description: 'The terms for booking chess lessons and using the Pawnsposes platform: lessons, fees, rescheduling, refunds, children and safety.'
+  },
+  '/privacy': {
+    title: 'Privacy Policy | Pawnsposes',
+    description: 'How Pawnsposes collects, uses and protects personal information, including children\'s information, and the choices you have.'
   },
   '/login': {
     title: 'Log in or Sign up | Pawnsposes',

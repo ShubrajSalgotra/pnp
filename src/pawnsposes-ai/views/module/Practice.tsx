@@ -139,19 +139,6 @@ function Drills({ m }: { m: Module }) {
 
   return (
     <>
-      <div className="pp-ddots">
-        {L.map((_, j) => (
-          <button
-            key={j}
-            type="button"
-            aria-label={`Exercise ${j + 1}`}
-            className={(j === i ? 'on' : '') + (dn[j] ? ' ok' : '')}
-            onClick={() => setI(j)}
-          >
-            {dn[j] ? <Icon name="check" /> : j + 1}
-          </button>
-        ))}
-      </div>
       {(d.k === 'pz' || d.k === 'cpz') && (
         <DrillPuzzleBox key={i} pkey={d.key} prompt={d.t} head={head} nav={nav} onSolve={(clean) => solve(clean)} />
       )}

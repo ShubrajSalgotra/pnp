@@ -1,147 +1,163 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { LEVELS } from '../data/levels';
 import { ALL_MODULES, useNav } from '../lib/nav';
+import type { Step } from '../lib/nav';
 import { useProgress } from '../lib/progress';
 import { Icon, ProgressBar } from '../components/ui';
-import type { ModuleProgress } from '../types';
+import { stepDone } from './module/ModuleView';
+import { TopicArt } from '../components/TopicArt';
+import { PawnsposesPiece, type PieceCode } from '../../components/chess/PawnsposesPiece';
+import type { Module, ModuleProgress } from '../types';
 
-export const isDone = (p?: ModuleProgress) => !!p?.pass;
-export const isStarted = (p?: ModuleProgress) => !!p && Object.keys(p).length > 0;
-
-const AI_TOOLS: Record<number, [string, 'mypuzzles' | 'repertoire'][]> = {
-  1: [['Reinforcement puzzles', 'mypuzzles']],
-  2: [['Puzzles from my weaknesses', 'mypuzzles']],
-  3: [['Repertoire check', 'repertoire'], ['Puzzles from my games', 'mypuzzles']],
-  4: [['Repertoire gaps', 'repertoire'], ['Puzzles from my games', 'mypuzzles']],
+/** Each level has its own piece and colour. */
+const THEME: Record<number, { piece: PieceCode; from: string; to: string; ink: string; who: string }> = {
+  1: { piece: 'wp', from: '#2f8a5b', to: '#123826', ink: '#123826', who: 'New to chess, or rated under 900' },
+  2: { piece: 'wn', from: '#3f84b5', to: '#173a5c', ink: '#173a5c', who: 'Knows the rules, rated about 900 to 1400' },
+  3: { piece: 'wr', from: '#8a68b8', to: '#3b2466', ink: '#3b2466', who: 'Plays tournaments, rated about 1400 to 1900' },
+  4: { piece: 'wk', from: '#d79b1e', to: '#7a4a08', ink: '#6b4207', who: 'Competitive players, rated 1900 and above' },
 };
 
-/** Who each level suits, using the same rating bands as the placement test. */
-const WHO: Record<number, string> = {
-  1: 'New to chess, or rated under 900',
-  2: 'Knows the rules, rated about 900 to 1400',
-  3: 'Plays tournaments, rated about 1400 to 1900',
-  4: 'Competitive players, rated 1900 and above',
+const STEP_NAMES: Record<Step, string> = {
+  lesson: 'Lesson',
+  examples: 'Examples',
+  notes: 'Notes',
+  practice: 'Practice',
+  check: 'Quiz',
 };
 
-const MODULE_STEPS = ['Lesson', 'Examples', 'Notes', 'Practice', 'Quiz'];
+/** How much of a topic is finished, 0 to 100. */
+function percent(m: Module, p: ModuleProgress | undefined): number {
+  if (!p) return 0;
+  if (p.pass) return 100;
+  const done = Object.values(stepDone(m, p)).filter(Boolean).length;
+  return Math.max(Object.keys(p).length ? 8 : 0, done * 20);
+}
 
-export function PathView({ hero }: { hero: ReactNode }) {
+const themeStyle = (n: number) =>
+  ({
+    '--lv-from': THEME[n].from,
+    '--lv-to': THEME[n].to,
+    '--pnp-white': '#fffdf5',
+    '--pnp-black': THEME[n].ink,
+    '--pnp-ink': THEME[n].ink,
+  }) as CSSProperties;
+
+/** The strip at the top: overall progress, and where the student stopped. */
+function Tracker() {
   const { progress, mod } = useProgress();
   const nav = useNav();
-  const done = ALL_MODULES.filter((m) => isDone(progress.mods[m.id])).length;
-  const next = ALL_MODULES.find((m) => !isDone(progress.mods[m.id]));
-  const place = progress.place;
-  const [picked, setPicked] = useState<number | null>(null);
-  const level = picked ?? next?.level.n ?? place?.lv ?? 1;
-  const L = LEVELS[level - 1];
+  const done = ALL_MODULES.filter((m) => progress.mods[m.id]?.pass).length;
+  const last = progress.last;
+  const current = ALL_MODULES.find((m) => m.id === last?.mod);
+  const target = current && !mod(current.id).pass ? current : ALL_MODULES.find((m) => !mod(m.id).pass);
+  const step: Step = target && target.id === last?.mod ? last.step : 'lesson';
 
   return (
-    <div className="pp-path">
-      <div className="pp-pathtop">
-      {hero}
-      <div className="pp-card pp-pathbar">
-        <div>
-          <span className="pp-lbl">Your progress</span>
-          <h3>{done ? `${done} of ${ALL_MODULES.length} modules complete` : 'Start anywhere. Level 1, Module 1 is a great first step.'}</h3>
-          <ProgressBar value={(done / ALL_MODULES.length) * 100} />
-        </div>
-        <div className="pp-ctas">
-          {next && (
-            <button type="button" className="pp-btn gold" onClick={() => nav.openModule(next.id)}>
-              {done || isStarted(mod(next.id)) ? 'Continue' : 'Start'}: {next.t} <Icon name="arrow" />
-            </button>
-          )}
-          <button type="button" className="pp-btn ghost" onClick={() => nav.go({ view: 'placement' })}>
-            {place ? `Placed at Level ${place.lv} · retake` : 'Not sure? Take the placement test'}
-          </button>
-        </div>
+    <div className="pp-tracker">
+      <div className="pp-tracker-count">
+        <span>
+          <b>{done}</b> of {ALL_MODULES.length} topics done
+        </span>
+        <ProgressBar value={(done / ALL_MODULES.length) * 100} />
       </div>
-      </div>
+      {target && (
+        <button type="button" className="pp-tracker-go" onClick={() => nav.openModule(target.id, step)}>
+          <span>
+            <small>{last ? 'Continue where you stopped' : 'Start here'}</small>
+            <b>
+              {target.t}
+              {last && target.id === last.mod ? ` · ${STEP_NAMES[last.step]}` : ''}
+            </b>
+          </span>
+          <Icon name="arrow" />
+        </button>
+      )}
+    </div>
+  );
+}
 
-      <h2 className="pp-stephead">
-        <span className="pp-stepno">1</span> Pick your level
-      </h2>
-      <div className="pp-levels" role="group" aria-label="Levels">
-        {LEVELS.map((lv) => {
-          const dn = lv.mods.filter((m) => isDone(progress.mods[m.id])).length;
+export function PathView() {
+  const { progress, mod } = useProgress();
+  const nav = useNav();
+  const L = nav.level ? LEVELS[nav.level - 1] : null;
+
+  if (!L) {
+    return (
+      <div className="pp-home">
+        <div className="pp-home-top">
+          <div>
+            <h1>Pick your level</h1>
+            <p>Choose one to see its topics.</p>
+          </div>
+          <Tracker />
+        </div>
+        <div className="pp-lvgrid">
+          {LEVELS.map((lv) => {
+            const done = lv.mods.filter((m) => progress.mods[m.id]?.pass).length;
+            return (
+              <button type="button" key={lv.n} className="pp-lvbox" style={themeStyle(lv.n)} onClick={() => nav.go({ level: lv.n })}>
+                <span className="pp-lvbox-art" aria-hidden="true">
+                  <PawnsposesPiece piece={THEME[lv.n].piece} className="pp-lvbox-piece" />
+                </span>
+                <span className="pp-lvbox-no">Level {lv.n}</span>
+                <b>{lv.name}</b>
+                <small>{THEME[lv.n].who}</small>
+                <span className="pp-lvbox-foot">
+                  <span>
+                    {done} of {lv.mods.length} done
+                  </span>
+                  <Icon name="arrow" />
+                </span>
+                <span className="pp-lvbox-bar">
+                  <i style={{ width: `${(done / lv.mods.length) * 100}%` }} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pp-home" style={themeStyle(L.n)}>
+      <button type="button" className="pp-btn ghost sm" onClick={() => nav.go({ level: 0 })}>
+        <Icon name="back" />
+        All levels
+      </button>
+      <div className="pp-home-top">
+        <div>
+          <h1>
+            Level {L.n}: {L.name}
+          </h1>
+          <p>{L.goal}</p>
+        </div>
+        <Tracker />
+      </div>
+      <div className="pp-topics">
+        {L.mods.map((m, j) => {
+          const value = percent(m, progress.mods[m.id]);
+          const resume = mod(m.id).at || 'lesson';
           return (
-            <button
-              type="button"
-              key={lv.n}
-              className={'pp-lvcard' + (lv.n === level ? ' on' : '')}
-              aria-pressed={lv.n === level}
-              onClick={() => setPicked(lv.n)}
-            >
-              <span className="pp-lvno">Level {lv.n}</span>
-              <b>{lv.name}</b>
-              <small>{WHO[lv.n]}</small>
-              <span className="pp-lvmeta">
-                {dn} of {lv.mods.length} done
-                {place?.lv === lv.n && <span className="pp-tag y">Your level</span>}
+            <button type="button" key={m.id} className="pp-topic" onClick={() => nav.openModule(m.id, resume)}>
+              <span className="pp-topic-art" aria-hidden="true">
+                <span className="pp-topic-no">{j + 1}</span>
+                <TopicArt id={m.id} />
               </span>
-              <ProgressBar value={(dn / lv.mods.length) * 100} />
+              <span className="pp-topic-body">
+                <b>{m.t}</b>
+                <small>{m.s}</small>
+                <span className="pp-topic-state">
+                  {value === 100 ? 'Completed' : value ? `In progress · ${value}%` : 'Not started'}
+                </span>
+                <span className="pp-topic-bar">
+                  <i style={{ width: `${value}%` }} />
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
-
-      <h2 className="pp-stephead">
-        <span className="pp-stepno">2</span> Follow the steps, one by one
-      </h2>
-      <section className="pp-lvpanel" aria-labelledby="pp-lvtitle">
-        <div className="pp-lvintro">
-          <span className="pp-lbl">
-            Level {L.n} · {WHO[L.n]}
-          </span>
-          <h3 id="pp-lvtitle">{L.name}</h3>
-          <p>{L.goal}</p>
-          <p className="pp-lvhow">
-            Each module has a <b>lesson</b>, <b>board examples</b>, <b>notes</b>, <b>practice puzzles</b> and a short <b>quiz</b>. Pass the quiz to finish the module.
-          </p>
-        </div>
-
-        <ol className="pp-road">
-          {L.mods.map((m, j) => {
-            const p = progress.mods[m.id];
-            const st = isDone(p) ? 'done' : m.id === next?.id ? 'next' : isStarted(p) ? 'started' : 'open';
-            return (
-              <li key={m.id} className={'pp-rstep ' + st}>
-                <span className="pp-rnum">{st === 'done' ? <Icon name="check" /> : j + 1}</span>
-                <button type="button" className="pp-rcard" onClick={() => nav.openModule(m.id)}>
-                  <span className="pp-rtext">
-                    <b>{m.t}</b>
-                    <small>{m.s}</small>
-                    <span className="pp-rchips">
-                      {MODULE_STEPS.map((s) => (
-                        <span key={s}>{s}</span>
-                      ))}
-                    </span>
-                  </span>
-                  <span className={'pp-rgo' + (st === 'done' ? ' g' : '')}>
-                    {st === 'done' ? 'Complete' : st === 'started' ? 'Continue' : st === 'next' ? 'Start here' : 'Open'}
-                    <Icon name="arrow" />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="pp-airole">
-          <Icon name="bulb" />
-          <span>
-            <b>Extra help at this level:</b> {L.ai}
-          </span>
-          <span className="pp-chips">
-            {AI_TOOLS[L.n].map(([t, v]) => (
-              <button type="button" key={t} className="pp-chip" onClick={() => nav.go({ view: v })}>
-                {t}
-              </button>
-            ))}
-          </span>
-        </div>
-      </section>
     </div>
   );
 }

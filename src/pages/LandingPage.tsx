@@ -120,7 +120,7 @@ const LandingPage: React.FC = () => {
               Book free demo
               <ArrowRight className="h-4 w-4" />
             </button>
-            <Link to="/learn" className="landing-button-secondary landing-button-large">
+            <Link to="/learn" className="landing-button-primary landing-button-large landing-button-gold-text">
               Start learning Free
             </Link>
           </div>

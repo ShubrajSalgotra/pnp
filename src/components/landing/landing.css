@@ -225,3 +225,9 @@ body:has(.landing-root),
     animation: none;
   }
 }
+
+/* green button with the brand gold lettering */
+.landing-button-gold-text,
+.landing-button-gold-text:hover {
+  color: #f8cc47;
+}

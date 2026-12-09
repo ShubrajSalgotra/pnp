@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Loader2 } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -298,6 +298,11 @@ const RegisterPage: React.FC = () => {
           )}
         </button>
       </form>
+      <p className="mt-3 text-center text-xs leading-5 text-gray-500">
+        By signing up you agree to our{' '}
+        <Link to="/terms" className="font-semibold text-gray-700 underline">Terms of Service</Link> and{' '}
+        <Link to="/privacy" className="font-semibold text-gray-700 underline">Privacy Policy</Link>.
+      </p>
     </AuthShell>
   );
 };

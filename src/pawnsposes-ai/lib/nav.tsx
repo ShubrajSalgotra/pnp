@@ -9,6 +9,8 @@ export interface NavState {
   view: View;
   mod: string;
   step: Step;
+  /** Level whose topics are shown; 0 or missing shows the level chooser. */
+  level?: number;
 }
 
 export interface Links {

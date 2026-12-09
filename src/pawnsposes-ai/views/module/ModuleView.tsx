@@ -36,7 +36,7 @@ export function stepDone(m: Module, p: ModuleProgress): Record<Step, boolean> {
 
 export function ModuleView() {
   const nav = useNav();
-  const { mod } = useProgress();
+  const { mod, update } = useProgress();
   const gk = Math.max(0, ALL_MODULES.findIndex((x) => x.id === nav.mod));
   const m = ALL_MODULES[gk];
   const L = m.level;
@@ -45,53 +45,43 @@ export function ModuleView() {
   const done = stepDone(m, p);
 
   useEffect(() => {
-    window.scrollTo({ top: Math.min(window.scrollY, (document.querySelector('.ppai')?.getBoundingClientRect().top || 0) + window.scrollY - 20) });
-  }, [m.id]);
+    document.querySelector('.ppai .pp-full')?.scrollTo(0, 0);
+  }, [m.id, nav.step]);
+
+  // Remember the spot, so the student can carry on next time.
+  useEffect(() => {
+    update((s) => ({
+      ...s,
+      last: { mod: m.id, step: nav.step },
+      mods: { ...s.mods, [m.id]: { ...(s.mods[m.id] || {}), at: nav.step } },
+    }));
+  }, [m.id, nav.step, update]);
 
   const hasPractice = !!m.drill || !!m.pz || (CRITICAL[m.id] || []).length > 0;
 
   return (
     <div className="pp-module">
-      <div className="pp-rowhead">
-        <div className="pp-crumbs">
-          <button type="button" className="pp-btn ghost sm" onClick={() => nav.go({ view: 'path' })}>
-            <Icon name="back" />
-            All levels
-          </button>
-          <span className="pp-lbl">
-            Level {L.n} · {L.name} · Module {k + 1} of {L.mods.length}
-          </span>
+      <header className="pp-mhead">
+        <button type="button" className="pp-btn ghost sm" onClick={() => nav.go({ view: 'path', level: L.n })}>
+          <Icon name="back" />
+          All topics
+        </button>
+        <h1 title={`Topic ${k + 1} of ${L.mods.length}`}>{m.t}</h1>
+        <div className="pp-tabs pp-msteps" role="tablist" aria-label="Topic steps">
+          {STEPS.map(([id, lab, icn]) => (
+            <button key={id} type="button" role="tab" aria-selected={nav.step === id} onClick={() => nav.go({ step: id })}>
+              {done[id] ? (
+                <span className="okdot">
+                  <Icon name="check" />
+                </span>
+              ) : (
+                <Icon name={icn} />
+              )}
+              {lab}
+            </button>
+          ))}
         </div>
-        <div className="pp-chips">
-          <button type="button" className="pp-chip" disabled={!gk} onClick={() => nav.openModule(ALL_MODULES[gk - 1].id)}>
-            Previous module
-          </button>
-          <button
-            type="button"
-            className="pp-chip"
-            disabled={gk >= ALL_MODULES.length - 1}
-            onClick={() => nav.openModule(ALL_MODULES[gk + 1].id)}
-          >
-            Next module
-          </button>
-        </div>
-      </div>
-      <h1 className="pp-h1">{m.t}</h1>
-      <p className="pp-sub">{m.s}</p>
-      <div className="pp-tabs pp-msteps" role="tablist" aria-label="Module steps">
-        {STEPS.map(([id, lab, icn]) => (
-          <button key={id} type="button" role="tab" aria-selected={nav.step === id} onClick={() => nav.go({ step: id })}>
-            {done[id] ? (
-              <span className="okdot">
-                <Icon name="check" />
-              </span>
-            ) : (
-              <Icon name={icn} />
-            )}
-            {lab}
-          </button>
-        ))}
-      </div>
+      </header>
       <div className="pp-panel" key={m.id + nav.step}>
         {nav.step === 'lesson' && (m.concepts ? <ConceptLesson m={m} /> : <SimpleLesson m={m} />)}
         {nav.step === 'examples' && <Examples m={m} />}

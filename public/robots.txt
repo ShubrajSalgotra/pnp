@@ -1,10 +1,12 @@
 # Public pages are open to search engines. The signed-in app is private.
 User-agent: *
 Allow: /
+Allow: /practice-hub
 Disallow: /dashboard
 Disallow: /game/
 Disallow: /analyze
-Disallow: /practice
+Disallow: /practice$
+Disallow: /practice?
 Disallow: /leaderboard
 Disallow: /puzzles
 Disallow: /study

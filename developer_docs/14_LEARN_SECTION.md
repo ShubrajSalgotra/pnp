@@ -42,3 +42,23 @@ Progress is saved in the browser only (`localStorage`, `ppai_` keys).
 - Free practice puzzles: `scripts/import-lichess-puzzles.js` writes `src/practice/puzzles.json` (Lichess, CC0).
 - Sidebar and mobile app header removed; the top navbar is the only navigation on every page (Dec 2026).
 - Dashboard caches live chess-site ratings (15 min) and the Chess.com avatar; leaderboard is cached in localStorage for 5 min.
+
+## Learn redesign (Dec 2026)
+- `/learn` shows 4 level boxes, then a level page of topic boxes, then the topic full screen.
+- The Learning path / Placement / My puzzles / Repertoire tabs and the coin counter are removed (their view files are no longer used).
+- Progress strip shows topics done and a "continue" button (`progress.last` in `ppai_progress`).
+- The top navbar is full width.
+
+## Legal pages (Dec 2026)
+- `/terms` and `/privacy` render the owner's Word documents (`components/legal/legalDocs.ts`, `pages/LegalPage.tsx`); linked from the landing footer and the sign-up page.
+- Sitemap lists /, /learn, /practice-hub, /login, /terms, /privacy. robots.txt no longer blocks /practice-hub.
+
+## Signed-in layout (Dec 2026)
+- Signed-in students get a left sidebar on every page (`components/layout/AppSidebar.tsx`; tabs along the bottom on phones). The top navbar is only for visitors.
+- `/` sends signed-in students to `/dashboard`.
+- Dashboard: icons on the numbers and four illustrated cards (`components/dashboard/DashArt.tsx`).
+
+## Puzzle analysis (Dec 2026)
+- Rated puzzles: after the puzzle, Stockfish shows 3 lines with eval; clicking a move plays the line on the board; best move is drawn as an arrow; Back/Forward walk the moves.
+- Board: right-click lights a square red, right-drag draws an arrow, a left click clears the red squares (`ChessboardView`).
+- The sidebar can shrink to icons (saved in `pnp_sidebar_collapsed`).

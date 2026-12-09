@@ -74,9 +74,13 @@ export const LandingFooter: React.FC<{ onBookDemo: () => void }> = ({ onBookDemo
     </div>
     <div className="border-t border-black/[0.07]">
       {/* Extra bottom space keeps the floating WhatsApp button off the text. */}
-      <p className="mx-auto max-w-7xl px-5 pb-24 pt-5 text-xs text-gray-500 sm:px-8 sm:pb-5">
-        © {new Date().getFullYear()} Pawnsposes. All rights reserved.
-      </p>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 pb-24 pt-5 text-xs text-gray-500 sm:px-8 sm:pb-5">
+        <p>© {new Date().getFullYear()} Pawnsposes. All rights reserved.</p>
+        <nav aria-label="Legal" className="flex gap-5">
+          <Link to="/terms" className="transition hover:text-primary-800">Terms of Service</Link>
+          <Link to="/privacy" className="transition hover:text-primary-800">Privacy Policy</Link>
+        </nav>
+      </div>
     </div>
   </footer>
 );

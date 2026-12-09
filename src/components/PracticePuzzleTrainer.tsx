@@ -98,7 +98,29 @@ type EngineCandidate = {
   san: string;
   evaluation: number;
   depth: number;
+  /** The engine's whole line, as UCI and as readable moves. */
+  pvUci: string[];
+  pvSan: string[];
 };
+
+/** "Black clearly better", "Equal", "White mates in 3"... from a white-centred score in centipawns. */
+function describeScore(evaluation: number): string {
+  if (Math.abs(evaluation) >= 99000) {
+    const moves = Math.max(1, Math.round((100000 - Math.abs(evaluation)) / 100));
+    return `${evaluation > 0 ? 'White' : 'Black'} mates in ${moves}`;
+  }
+  const size = Math.abs(evaluation);
+  if (size < 25) return 'Equal';
+  const side = evaluation > 0 ? 'White' : 'Black';
+  if (size < 80) return `${side} slightly better`;
+  if (size < 200) return `${side} better`;
+  return `${side} clearly better`;
+}
+
+const formatScore = (evaluation: number) =>
+  Math.abs(evaluation) >= 99000
+    ? `M${Math.max(1, Math.round((100000 - Math.abs(evaluation)) / 100))}`
+    : `${evaluation > 0 ? '+' : ''}${(evaluation / 100).toFixed(1)}`;
 
 const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   puzzle,
@@ -133,10 +155,19 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [isAnalysisMode, setIsAnalysisMode] = useState(false);
   const [isTimedOut, setIsTimedOut] = useState(false);
-  const [selectedTimerSeconds, setSelectedTimerSeconds] = useState<60 | 180 | null>(null);
+  const [selectedTimerSeconds, setSelectedTimerSeconds] = useState<number | null>(null);
   const [timeRemainingSeconds, setTimeRemainingSeconds] = useState<number | null>(null);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [timerMenuOpen, setTimerMenuOpen] = useState(false);
   const [engineCandidates, setEngineCandidates] = useState<EngineCandidate[]>([]);
+  /** The position the engine lines belong to. */
+  const [engineRootFen, setEngineRootFen] = useState('');
+  const redoRef = useRef<PuzzleMoveSnapshot[]>([]);
+  const [redoLength, setRedoLength] = useState(0);
+  const lineTimerRef = useRef<number | undefined>(undefined);
+  /** A line being previewed on hover; the real position is untouched. */
+  const [preview, setPreview] = useState<{ fen: string; from: string; to: string } | null>(null);
+  const previewTimerRef = useRef<number | undefined>(undefined);
   const [isAnalyzingPosition, setIsAnalyzingPosition] = useState(false);
   const [engineAnalysisMessage, setEngineAnalysisMessage] = useState('');
   const [pointsEarned, setPointsEarned] = useState<number | null>(null);
@@ -241,13 +272,32 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     }
     setIsAnalysisMode(false);
     setIsTimedOut(false);
+    // A chosen time starts counting as soon as the puzzle appears.
     setTimeRemainingSeconds(selectedTimerSeconds);
-    setIsTimerRunning(false);
+    setIsTimerRunning(selectedTimerSeconds !== null);
     setEngineCandidates([]);
     setIsAnalyzingPosition(false);
     setEngineAnalysisMessage('');
     setPointsEarned(null);
-  }, [puzzle, selectedTimerSeconds]);
+    // Picking a new time must not restart the puzzle, so the time is deliberately not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle]);
+
+  const pickTimer = (seconds: number | null) => {
+    setSelectedTimerSeconds(seconds);
+    setTimeRemainingSeconds(seconds);
+    setIsTimerRunning(seconds !== null && !isCompleted);
+    setTimerMenuOpen(false);
+  };
+
+  useEffect(() => {
+    if (!timerMenuOpen) return;
+    const close = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest('[data-timer-menu]')) setTimerMenuOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [timerMenuOpen]);
 
   useEffect(() => {
     if (!isTimerRunning) return;
@@ -320,7 +370,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setEngineAnalysisMessage('');
 
     try {
-      const candidates = await stockfishService.getCandidateMoves(position.fen(), 12, 3);
+      const candidates = await stockfishService.getCandidateMoves(position.fen(), 14, 3);
       if (requestId !== positionAnalysisRequestIdRef.current) return;
 
       const positionFen = position.fen();
@@ -335,9 +385,23 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         } catch (error) {
           console.error('Could not format an engine variation:', error);
         }
-        return { ...candidate, san };
+        // The rest of the engine's line, in readable moves (up to 10 half-moves).
+        const lineGame = new Chess(positionFen);
+        const pvUci: string[] = [];
+        const pvSan: string[] = [];
+        for (const uci of candidate.pvUci.slice(0, 10)) {
+          try {
+            const played = lineGame.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+            pvUci.push(uci);
+            pvSan.push(played.san);
+          } catch {
+            break;
+          }
+        }
+        return { ...candidate, san, pvUci, pvSan };
       });
 
+      setEngineRootFen(positionFen);
       setEngineCandidates(formattedCandidates);
       if (formattedCandidates.length === 0) {
         setEngineAnalysisMessage('The engine found no legal continuations from this position.');
@@ -619,6 +683,8 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
           },
         ];
         setMoveHistoryLength(moveHistoryRef.current.length);
+        redoRef.current = [];
+        setRedoLength(0);
         setGame(nextGame);
         setLastMove({ from: move.from, to: move.to });
         setSelectedSquare(null);
@@ -730,10 +796,98 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setLineAnalysisMessage('');
   };
 
+  const hidePreview = () => {
+    window.clearTimeout(previewTimerRef.current);
+    setPreview(null);
+  };
+
+  /** Shows the line up to a move, one move after another. */
+  const showPreview = (lineIndex: number, upTo: number) => {
+    const line = engineCandidates[lineIndex];
+    if (!line || engineRootFen !== game.fen()) return;
+    window.clearTimeout(previewTimerRef.current);
+    const steps: { fen: string; from: string; to: string }[] = [];
+    const walker = new Chess(engineRootFen);
+    for (const uci of line.pvUci.slice(0, upTo + 1)) {
+      const move = walker.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+      steps.push({ fen: walker.fen(), from: move.from, to: move.to });
+    }
+    let index = 0;
+    const next = () => {
+      setPreview(steps[index]);
+      index += 1;
+      if (index < steps.length) previewTimerRef.current = window.setTimeout(next, 200);
+    };
+    next();
+  };
+
+  useEffect(() => {
+    // Any change to the real position ends a preview.
+    window.clearTimeout(previewTimerRef.current);
+    setPreview(null);
+  }, [game]);
+
+  /** Walks the board along one of the engine's lines, one move at a time. */
+  const playLine = (lineIndex: number, upTo: number) => {
+    const line = engineCandidates[lineIndex];
+    if (!line || engineRootFen !== game.fen()) return;
+    window.clearTimeout(lineTimerRef.current);
+    hidePreview();
+
+    const steps: { fen: string; from: string; to: string }[] = [];
+    const walker = new Chess(engineRootFen);
+    for (const uci of line.pvUci.slice(0, upTo + 1)) {
+      const move = walker.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+      steps.push({ fen: walker.fen(), from: move.from, to: move.to });
+    }
+
+    redoRef.current = [];
+    setRedoLength(0);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    setEngineCandidates([]);
+    setDrawnLineArrows([]);
+    positionAnalysisRequestIdRef.current += 1;
+
+    let previousFen = engineRootFen;
+    let previousMove = lastMove;
+    let index = 0;
+    const next = () => {
+      const step = steps[index];
+      moveHistoryRef.current = [...moveHistoryRef.current, { fen: previousFen, solutionIndex, lastMove: previousMove?.toTint ? null : previousMove }];
+      setMoveHistoryLength(moveHistoryRef.current.length);
+      previousFen = step.fen;
+      previousMove = { from: step.from, to: step.to };
+      setGame(new Chess(step.fen));
+      setLastMove(previousMove);
+      index += 1;
+      if (index < steps.length) lineTimerRef.current = window.setTimeout(next, 280);
+    };
+    next();
+  };
+
+  const handleRedo = () => {
+    const nextPosition = redoRef.current.pop();
+    if (!nextPosition) return;
+    moveHistoryRef.current = [...moveHistoryRef.current, { fen: game.fen(), solutionIndex, lastMove: lastMove?.toTint ? null : lastMove }];
+    setMoveHistoryLength(moveHistoryRef.current.length);
+    setRedoLength(redoRef.current.length);
+    setGame(new Chess(nextPosition.fen));
+    setLastMove(nextPosition.lastMove);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    setEngineCandidates([]);
+  };
+
   const handleUndo = () => {
+    window.clearTimeout(lineTimerRef.current);
     const previousPosition = moveHistoryRef.current.pop();
     if (!previousPosition) return;
     const wasAnalysisMode = isAnalysisMode;
+    if (wasAnalysisMode) {
+      redoRef.current = [...redoRef.current, { fen: game.fen(), solutionIndex, lastMove: lastMove?.toTint ? null : lastMove }];
+      setRedoLength(redoRef.current.length);
+    }
 
     if (opponentTimerRef.current) {
       window.clearTimeout(opponentTimerRef.current);
@@ -787,8 +941,8 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     setIsCompleted(false);
     setIsAnalysisMode(false);
     setIsTimedOut(false);
-    setIsTimerRunning(false);
     setTimeRemainingSeconds(selectedTimerSeconds);
+    setIsTimerRunning(selectedTimerSeconds !== null);
     setEngineCandidates([]);
     setIsAnalyzingPosition(false);
     setEngineAnalysisMessage('');
@@ -800,8 +954,13 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
     if (hintStage === 2 && hintFromSquare && hintToSquare) {
       arrows.push({ startSquare: hintFromSquare, endSquare: hintToSquare, color: '#34d399' });
     }
+    // In analysis, the engine's best move is always drawn.
+    const best = engineCandidates[0];
+    if (isAnalysisMode && best && engineRootFen === game.fen()) {
+      arrows.push({ startSquare: best.moveUci.slice(0, 2), endSquare: best.moveUci.slice(2, 4), color: 'rgba(34, 197, 94, 0.85)' });
+    }
     return arrows;
-  }, [hintFromSquare, hintStage, hintToSquare]);
+  }, [engineCandidates, engineRootFen, game, hintFromSquare, hintStage, hintToSquare, isAnalysisMode]);
 
   const handleAnalyzeLine = async () => {
     if (isCompleted || isOpponentThinking || isAnalyzingLine) return;
@@ -918,8 +1077,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       isCapture: Boolean(game.get(to as Square)),
     }));
   }, [game, legalMoves]);
-  const timerSelectionLocked =
-    isTimerRunning || solutionIndex > 0 || wrongAttempts > 0 || isCompleted || isTimedOut;
   const formattedTimeRemaining =
     timeRemainingSeconds === null
       ? null
@@ -948,15 +1105,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   return (
     <div className="mx-auto w-full max-w-6xl">
       {/* Main Grid: Prominent Board on Left, Minimalist Card on Right */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
         {/* Left: The Chessboard */}
-        <div className="lg:col-span-8 xl:col-span-8">
+        <div>
           <div className="relative" ref={boardWrapRef}>
             <ChessboardView
-              fen={game.fen()}
+              fen={preview ? preview.fen : game.fen()}
               boardOrientation={boardOrientation}
               isInteractive={
-                !isOpponentThinking && (isAnalysisMode || (!isCompleted && !isTimedOut))
+                !preview && !isOpponentThinking && (isAnalysisMode || (!isCompleted && !isTimedOut))
               }
               allowPieceDragging={false}
               onPieceClick={handleSquareClick}
@@ -965,15 +1122,15 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
               allowDrawingArrows={true}
               clearArrowsOnClick={true}
               arrowResetKey={arrowResetKey}
-              lastMove={lastMove}
+              lastMove={preview ? { from: preview.from, to: preview.to } : lastMove}
               selectedSquare={selectedSquare}
               legalTargets={legalTargets}
-              customArrows={customArrows}
+              customArrows={preview ? [] : customArrows}
               customSquareStyles={{ ...hintSquareStyles, ...wrongMoveSquareStyles }}
               showNotation={true}
               showExternalCoordinates={false}
               theme={selectedTheme}
-              className="lg:max-w-[min(680px,calc(100vh-11rem))]"
+              className="lg:max-w-[min(860px,calc(100vh-6rem))]"
             />
             {wrongMoveSignal > 0 && (
               <div
@@ -986,7 +1143,7 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         </div>
 
         {/* Right: Minimalist Controls, Coin Card & Theme Unlocker */}
-        <div className="lg:col-span-4 xl:col-span-4 space-y-4 pt-1">
+        <div className="space-y-4">
           {/* Who moves, and the numbers that matter */}
           <div className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${puzzle.toMove !== 'black' ? 'bg-white ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/15' : 'bg-slate-900 text-white dark:bg-black'}`}>
             <span className={`h-6 w-6 shrink-0 rounded-full ${puzzle.toMove !== 'black' ? 'border-2 border-slate-300 bg-white' : 'border-2 border-white/30 bg-slate-950'}`} />
@@ -996,16 +1153,60 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                 {isCompleted ? 'Solved. Play on to explore with the engine.' : 'Find the best move. Right-click and drag to draw arrows.'}
               </p>
             </div>
-            <span
-              data-coin-target
-              title="Your coins"
-              className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold tabular-nums text-amber-800 ring-1 ring-amber-300"
-            >
-              <span aria-hidden="true">🪙</span>
-              {totalCoins}
-            </span>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {!isCompleted && !isAnalysisMode && !isTimedOut && (
+                <div className="relative" data-timer-menu>
+                  <button
+                    type="button"
+                    onClick={() => setTimerMenuOpen((open) => !open)}
+                    aria-label="Set a timer"
+                    aria-expanded={timerMenuOpen}
+                    title="Timer"
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold tabular-nums ring-1 transition ${
+                      puzzle.toMove !== 'black'
+                        ? 'bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100 dark:bg-white/10 dark:text-white dark:ring-white/15'
+                        : 'bg-white/10 text-white ring-white/20 hover:bg-white/20'
+                    } ${isTimerRunning && (timeRemainingSeconds ?? 99) <= 10 ? '!text-rose-500' : ''}`}
+                  >
+                    <Clock3 className="h-[18px] w-[18px]" />
+                    {isTimerRunning && formattedTimeRemaining}
+                  </button>
+                  {timerMenuOpen && (
+                    <div className="absolute right-0 top-11 z-30 w-44 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl dark:border-white/10 dark:bg-slate-900 dark:text-white">
+                      <p className="px-2 pb-1 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Timer</p>
+                      {([
+                        { label: 'Off', seconds: null },
+                        { label: '1 minute', seconds: 60 },
+                        { label: '3 minutes', seconds: 180 },
+                        { label: '5 minutes', seconds: 300 },
+                      ] as const).map(({ label, seconds }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => pickTimer(seconds)}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition hover:bg-slate-100 dark:hover:bg-white/10 ${
+                            selectedTimerSeconds === seconds ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200' : ''
+                          }`}
+                        >
+                          {label}
+                          {selectedTimerSeconds === seconds && <span aria-hidden="true">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <span
+                data-coin-target
+                title="Your coins"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold tabular-nums text-amber-800 ring-1 ring-amber-300"
+              >
+                <span aria-hidden="true">🪙</span>
+                {totalCoins}
+              </span>
+            </div>
           </div>
-          <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white text-center dark:divide-white/10 dark:border-white/10 dark:bg-white/5">
+          <div className={`grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white text-center dark:divide-white/10 dark:border-white/10 dark:bg-white/5 ${isAnalysisMode ? "hidden" : "grid"}`}>
             <div className="px-2 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Rating</p>
               <p className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{puzzle.estRating}</p>
@@ -1018,45 +1219,6 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/50">Reward</p>
               <p className="mt-0.5 text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">+{pointsEarned ?? 10}</p>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[#1e2025]">
-            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-white/70">
-              <Clock3 className="h-4 w-4" />
-              Timer
-            </span>
-            {([
-              { label: 'Off', seconds: null },
-              { label: '1 min', seconds: 60 },
-              { label: '3 min', seconds: 180 },
-            ] as const).map(({ label, seconds }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setSelectedTimerSeconds(seconds);
-                  setTimeRemainingSeconds(seconds);
-                }}
-                disabled={timerSelectionLocked}
-                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  selectedTimerSeconds === seconds
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-400/15 dark:text-indigo-200'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-            {formattedTimeRemaining && (
-              <span
-                role="timer"
-                className={`ml-auto text-sm font-extrabold tabular-nums ${
-                  isTimedOut ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'
-                }`}
-              >
-                {isTimedOut ? 'Time up' : formattedTimeRemaining}
-              </span>
-            )}
           </div>
 
           {/* Puzzle controls */}
@@ -1195,54 +1357,110 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
           )}
 
           {isAnalysisMode && (
-            <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-400/20 dark:bg-indigo-400/10">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-indigo-950 dark:text-indigo-100">
-                    Analysis mode
+            <section aria-label="Engine analysis" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#1e2025]">
+              {(() => {
+                const lead = engineRootFen === game.fen() ? engineCandidates[0] : undefined;
+                const share = lead
+                  ? Math.abs(lead.evaluation) >= 99000
+                    ? (lead.evaluation > 0 ? 100 : 0)
+                    : Math.max(4, Math.min(96, 50 + lead.evaluation / 12))
+                  : 50;
+                return (
+                  <div className="p-3">
+                    <div className="relative flex h-9 overflow-hidden rounded-lg bg-slate-900 text-sm font-bold">
+                      <div className="h-full bg-amber-50 transition-all duration-500" style={{ width: `${share}%` }} />
+                      <span className="absolute inset-0 flex items-center justify-between px-3">
+                        <span className="text-slate-700">{lead && lead.evaluation >= 0 ? formatScore(lead.evaluation) : ''}</span>
+                        <span className="text-white">{lead && lead.evaluation < 0 ? formatScore(lead.evaluation) : ''}</span>
+                      </span>
+                    </div>
+                    <p className="mt-2 text-center text-base font-extrabold text-slate-900 dark:text-white">
+                      {lead ? describeScore(lead.evaluation) : isAnalyzingPosition ? 'Analysing…' : 'Move a piece to analyse'}
+                    </p>
+                  </div>
+                );
+              })()}
+
+              <div className="border-t border-slate-100 px-3 py-2 dark:border-white/10">
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+                  Engine lines <span className="font-medium normal-case tracking-normal">· click a move to play it</span>
+                </p>
+                {engineRootFen === game.fen() && engineCandidates.length > 0 ? (
+                  <ol className="space-y-1">
+                    {engineCandidates.map((candidate, lineIndex) => {
+                      const root = engineRootFen.split(' ');
+                      const blackFirst = root[1] === 'b';
+                      const startNumber = Number(root[5]) || 1;
+                      return (
+                        <li key={`${candidate.moveUci}-${lineIndex}`} className="flex gap-2 rounded-lg px-1 py-1.5 hover:bg-slate-50 dark:hover:bg-white/5">
+                          <span
+                            className={`mt-0.5 h-fit min-w-[3.2rem] rounded-md px-1.5 py-0.5 text-center font-mono text-sm font-extrabold tabular-nums ${
+                              candidate.evaluation >= 0 ? 'bg-amber-50 text-slate-800' : 'bg-slate-800 text-white'
+                            }`}
+                          >
+                            {formatScore(candidate.evaluation)}
+                          </span>
+                          <span className="flex min-w-0 flex-wrap gap-x-1 text-sm leading-7">
+                            {candidate.pvSan.map((san, plyIndex) => {
+                              const whiteMove = (plyIndex % 2 === 0) === !blackFirst;
+                              const number = startNumber + Math.floor((plyIndex + (blackFirst ? 1 : 0)) / 2);
+                              return (
+                                <React.Fragment key={plyIndex}>
+                                  {(whiteMove || plyIndex === 0) && (
+                                    <span className="text-xs text-slate-400">{number}{whiteMove ? '.' : '…'}</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => playLine(lineIndex, plyIndex)}
+                                    onMouseEnter={() => showPreview(lineIndex, plyIndex)}
+                                    onMouseLeave={hidePreview}
+                                    onFocus={() => showPreview(lineIndex, plyIndex)}
+                                    onBlur={hidePreview}
+                                    className={`rounded px-1 font-semibold transition hover:bg-emerald-100 hover:text-emerald-900 dark:hover:bg-emerald-400/20 ${
+                                      plyIndex === 0 ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-white/70'
+                                    }`}
+                                  >
+                                    {san}
+                                  </button>
+                                </React.Fragment>
+                              );
+                            })}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <p className="py-3 text-sm text-slate-500 dark:text-white/55">
+                    {isAnalyzingPosition ? 'The engine is thinking…' : engineAnalysisMessage || 'Waiting for the engine…'}
                   </p>
-                  <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-100/70">
-                    Play any move for either side. The engine updates on its own.
-                  </p>
-                </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-white/10">
                 <button
                   type="button"
-                  onClick={() => void runEngineAnalysis(game)}
-                  disabled={isAnalyzingPosition}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:cursor-wait disabled:opacity-60 dark:border-indigo-300/30 dark:bg-white/10 dark:text-indigo-100 dark:hover:bg-white/15"
+                  onClick={handleUndo}
+                  disabled={moveHistoryLength === 0}
+                  aria-label="Take back a move"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
                 >
-                  <BarChart3 className="h-4 w-4" />
-                  {isAnalyzingPosition ? 'Analyzing…' : 'Analyze position'}
+                  <Undo2 className="h-5 w-5" />
                 </button>
-              </div>
-              {engineCandidates.length > 0 && (
-                <ol className="space-y-1.5 border-t border-indigo-200/80 pt-2 dark:border-indigo-300/20">
-                  {engineCandidates.map((candidate, index) => {
-                    const score = Math.abs(candidate.evaluation) >= 99000
-                      ? `M${Math.max(1, Math.round((100000 - Math.abs(candidate.evaluation)) / 100))}`
-                      : `${candidate.evaluation > 0 ? '+' : ''}${(candidate.evaluation / 100).toFixed(1)}`;
-                    return (
-                      <li
-                        key={`${candidate.moveUci}-${index}`}
-                        className="flex items-center justify-between gap-3 text-xs text-indigo-950 dark:text-indigo-100"
-                      >
-                        <span className="font-semibold">
-                          {index + 1}. {candidate.san}
-                        </span>
-                        <span className="font-mono tabular-nums">
-                          {score} <span className="text-[10px] opacity-70">d{candidate.depth}</span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-              {engineAnalysisMessage && (
-                <p role="status" className="text-xs text-indigo-800 dark:text-indigo-100/80">
-                  {engineAnalysisMessage}
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={redoLength === 0}
+                  aria-label="Play the move again"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
+                >
+                  <Undo2 className="h-5 w-5 -scale-x-100" />
+                </button>
+                <p className="ml-1 text-xs leading-snug text-slate-500 dark:text-white/55">
+                  Move any piece, for either side. Right-click a square to mark it; right-drag to draw an arrow.
                 </p>
-              )}
-            </div>
+              </div>
+            </section>
           )}
 
           {(isAnalyzingLine || lineAnalysisMessage) && (

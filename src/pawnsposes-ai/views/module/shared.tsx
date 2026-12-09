@@ -18,3 +18,20 @@ export function NextButton({ to, label }: { to: Step; label: string }) {
     </button>
   );
 }
+
+/** Moves between examples or concepts without listing them all. */
+export function Switcher({ label, index, total, onChange }: { label: string; index: number; total: number; onChange: (i: number) => void }) {
+  return (
+    <div className="pp-switch">
+      <button type="button" onClick={() => onChange(index - 1)} disabled={index <= 0} aria-label={`Previous ${label}`}>
+        <Icon name="back" />
+      </button>
+      <span>
+        {label} {index + 1} of {total}
+      </span>
+      <button type="button" onClick={() => onChange(index + 1)} disabled={index >= total - 1} aria-label={`Next ${label}`}>
+        <Icon name="arrow" />
+      </button>
+    </div>
+  );
+}

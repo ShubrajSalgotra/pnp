@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../utils/cn';
 import { useBoardStyle } from './boardStyle';
 import { Chessboard, type Arrow } from 'react-chessboard';
@@ -71,6 +71,10 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
 }) => {
   // Square colours and pieces follow the board the player chose on the dashboard.
   const boardStyle = useBoardStyle();
+  // Squares the player lights up with a right click (a right-drag draws an arrow instead).
+  const [redSquares, setRedSquares] = useState<string[]>([]);
+  const rightDownSquare = useRef<string | null>(null);
+  useEffect(() => setRedSquares([]), [fen]);
   const { lightColor, darkColor } = boardStyle;
 
   // Normalize arrows to react-chessboard Arrow[] format
@@ -161,6 +165,11 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
       };
     });
 
+    // 3b. Squares lit with a right click
+    redSquares.forEach((square) => {
+      styles[square] = { ...(styles[square] || {}), backgroundColor: 'rgba(248, 113, 113, 0.6)' };
+    });
+
     // 4. In-check king glow
     if (inCheckSquare) {
       styles[inCheckSquare] = {
@@ -180,7 +189,7 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
     });
 
     return styles;
-  }, [customSquareStyles, inCheckSquare, lastMove, legalTargets, selectedSquare, theme]);
+  }, [customSquareStyles, inCheckSquare, lastMove, legalTargets, redSquares, selectedSquare, theme]);
 
   const handleDrop = ({
     sourceSquare,
@@ -214,6 +223,11 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
   };
 
   const handleBoardMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button === 2) {
+      rightDownSquare.current = squareFromPointer(event);
+      return;
+    }
+    if (event.button === 0) setRedSquares((current) => (current.length ? [] : current));
     if (!isInteractive || event.button !== 0 || !onBoardMouseDown) return;
     onBoardMouseDown(squareFromPointer(event), event);
   };
@@ -225,8 +239,15 @@ export const ChessboardView: React.FC<ChessboardViewProps> = ({
 
   const handleBoardContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
-    if (!isInteractive || !onSquareRightClick) return;
-    onSquareRightClick(squareFromPointer(event));
+    const square = squareFromPointer(event);
+    // Pressed and released on the same square: a mark. Otherwise it was an arrow being drawn.
+    if (rightDownSquare.current !== square) {
+      rightDownSquare.current = null;
+      return;
+    }
+    rightDownSquare.current = null;
+    setRedSquares((current) => (current.includes(square) ? current.filter((item) => item !== square) : [...current, square]));
+    if (isInteractive && onSquareRightClick) onSquareRightClick(square);
   };
 
   const ranks =

@@ -269,13 +269,13 @@ class StockfishService {
     fen: string,
     depth = 8,
     multiPv = 3
-  ): Promise<Array<{ moveUci: string; evaluation: number; depth: number }>> {
+  ): Promise<Array<{ moveUci: string; evaluation: number; depth: number; pvUci: string[] }>> {
     return this.enqueue(async () => {
       await this.init();
       await this.ensureFullStrength();
 
       const pvCount = Math.max(1, Math.min(5, multiPv));
-      const candidates = new Map<number, { moveUci: string; evaluation: number; depth: number }>();
+      const candidates = new Map<number, { moveUci: string; evaluation: number; depth: number; pvUci: string[] }>();
       const generation = this.generation;
       const sideToMove = fen.split(' ')[1];
 
@@ -302,10 +302,12 @@ class StockfishService {
         const resolvedDepth = depthMatch ? parseInt(depthMatch[1], 10) : 0;
         const whiteCentric = sideToMove === 'b' ? -evaluation : evaluation;
 
+        const fullLine = line.match(/\bpv (.+)$/);
         candidates.set(pvIndex, {
           moveUci: pvMatch[1],
           evaluation: whiteCentric,
           depth: resolvedDepth,
+          pvUci: fullLine ? fullLine[1].trim().split(/\s+/) : [pvMatch[1]],
         });
       };
 
