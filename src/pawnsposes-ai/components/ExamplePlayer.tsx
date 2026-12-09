@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Example, Square } from '../types';
 import { Board } from './Board';
 import { Icon, Status } from './ui';
@@ -9,10 +10,13 @@ interface Props {
   showMoves?: boolean;
   /** Called when the player reaches the last move (or move 10 of a master game). */
   onFinished?: () => void;
+  /** Shown beside the board, above and below the move note. */
+  top?: ReactNode;
+  bottom?: ReactNode;
 }
 
 /** Steps through an annotated example, move by move. Arrow keys work too. */
-export function ExamplePlayer({ ex, showMoves, onFinished }: Props) {
+export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props) {
   const [t, setT] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const n = ex.moves.length;
@@ -66,8 +70,8 @@ export function ExamplePlayer({ ex, showMoves, onFinished }: Props) {
   }, [n, startNo, whiteFirst]);
 
   return (
-    <div className={showMoves ? 'pp-explayer wide' : 'pp-explayer'} ref={root}>
-      <div>
+    <div className={'pp-explayer fit' + (showMoves ? ' wide' : '')} ref={root}>
+      <div className="pp-exboard">
         <Board
           fen={fen}
           orientation={ex.side}
@@ -91,6 +95,7 @@ export function ExamplePlayer({ ex, showMoves, onFinished }: Props) {
         </div>
       </div>
       <div className="pp-exside">
+        {top}
         <Status kind={n && t === n ? 'ok' : ''}>
           {t ? (
             <>
@@ -123,6 +128,7 @@ export function ExamplePlayer({ ex, showMoves, onFinished }: Props) {
             ))}
           </div>
         )}
+        {bottom}
       </div>
     </div>
   );

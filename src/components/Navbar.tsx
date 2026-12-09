@@ -61,11 +61,11 @@ const Navbar: React.FC = () => {
   return (
     <>
     <nav
-      className={`pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-4 ${['/', '/login', '/register', '/learn', '/practice-hub'].includes(location.pathname) ? "font-['Manrope']" : ''}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-40 ${['/', '/login', '/register', '/learn', '/practice-hub', '/terms', '/privacy'].includes(location.pathname) ? "font-['Manrope']" : ''}`}
     >
-      <div className="pointer-events-auto mx-auto w-full max-w-4xl">
-        <div className="rounded-full border border-slate-200 bg-white/90 px-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/80">
-          <div className="flex h-12 items-center justify-between gap-2 sm:h-14 sm:gap-4 sm:px-1">
+      <div className="pointer-events-auto w-full">
+        <div className="border-b border-slate-200 bg-white/95 px-3 shadow-[0_4px_18px_rgba(0,0,0,0.05)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/90 sm:px-8">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:h-16 sm:gap-4 lg:px-4">
             <Link to="/" className="group flex min-w-0 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 transition">
               <img
                 src="/pnp_logo.jpeg"
@@ -236,7 +236,7 @@ const Navbar: React.FC = () => {
         </div>
 
         {isMenuOpen && (
-          <div className="mt-2 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-2xl shadow-black/5 backdrop-blur-xl dark:border-white/15 dark:bg-slate-950/90 dark:shadow-black/30 sm:hidden">
+          <div className="mx-3 mt-2 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-2xl shadow-black/5 backdrop-blur-xl dark:border-white/15 dark:bg-slate-950/90 dark:shadow-black/30 sm:hidden">
             <div className="space-y-1">
               {currentUser ? (
                 <>

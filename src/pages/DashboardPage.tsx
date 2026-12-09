@@ -8,19 +8,20 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
+  Clock,
   Coins,
   FileText,
   Flame,
-  GraduationCap,
-  Puzzle,
   RefreshCw,
-  Swords,
-  Target,
+  Percent,
+  Trophy,
+  Zap,
 } from 'lucide-react';
 import { getLeaderboard, getPracticeStats, getUserPuzzleRating } from '../services/practiceService';
 import type { LeaderboardEntry, PracticeStats } from '../types/practice';
 import type { ChessReport } from '../types/report';
 import { useBoardPrefs } from '../components/chess/boardStyle';
+import { DashArt, type DashArtName } from '../components/dashboard/DashArt';
 import { BOARD_THEMES } from '../components/chess/boardThemes';
 import { PawnsposesPiece, PIECE_SETS, type PieceCode } from '../components/chess/PawnsposesPiece';
 import { profileAnalysisService } from '../services/profileAnalysisService';
@@ -528,55 +529,51 @@ const DashboardPage: React.FC = () => {
   const coins = practiceStats?.points ?? 0;
   const streak = practiceStats?.currentStreak ?? 0;
 
-  const stats: [string, React.ReactNode][] = [
-    ['Rapid', gameStats.rapidRating ?? '—'],
-    ['Blitz', gameStats.blitzRating ?? '—'],
-    ['Practice rating', practiceRating ?? '—'],
-    [
-      'Streak',
-      <span className="inline-flex items-center gap-1">
-        <Flame className="h-4 w-4 text-orange-500" />
-        {streak}
-      </span>
-    ],
-    [
-      'Coins',
-      <span className="inline-flex items-center gap-1">
-        <Coins className="h-4 w-4 text-amber-500" />
-        {coins}
-      </span>
-    ],
-    ['Win rate', userGames.length ? `${gameStats.winRate}%` : '—']
+  const stats: { label: string; value: React.ReactNode; icon: React.ElementType; tone: string }[] = [
+    { label: 'Rapid', value: gameStats.rapidRating ?? '—', icon: Clock, tone: 'bg-sky-100 text-sky-700' },
+    { label: 'Blitz', value: gameStats.blitzRating ?? '—', icon: Zap, tone: 'bg-yellow-100 text-yellow-700' },
+    { label: 'Practice rating', value: practiceRating ?? '—', icon: Trophy, tone: 'bg-emerald-100 text-emerald-700' },
+    { label: 'Streak', value: streak, icon: Flame, tone: 'bg-orange-100 text-orange-600' },
+    { label: 'Coins', value: coins, icon: Coins, tone: 'bg-amber-100 text-amber-600' },
+    { label: 'Win rate', value: userGames.length ? `${gameStats.winRate}%` : '—', icon: Percent, tone: 'bg-violet-100 text-violet-700' }
   ];
 
-  const next: { title: string; detail: string; href: string; icon: React.ElementType }[] = [
+  const next: { title: string; detail: string; href: string; art: DashArtName; from: string; to: string }[] = [
     {
       title: 'Puzzles for your rating',
       detail: practiceStats
         ? `${practiceStats.solved} solved · ${practiceStats.dailyCompleted}/${practiceStats.dailyGoal} today`
         : 'Solve puzzles matched to your level',
       href: '/practice',
-      icon: Target
+      art: 'rating',
+      from: '#2f8a5b',
+      to: '#123826'
     },
     {
       title: 'Fix your blunders',
-      detail: 'Puzzles made from mistakes in your own games',
+      detail: 'Puzzles made from the mistakes in your own games',
       href: '/practice?tab=games',
-      icon: Puzzle
+      art: 'blunders',
+      from: '#e2574c',
+      to: '#8f2a20'
     },
     {
       title: 'Learning path',
-      detail: learnDone ? `${learnDone} of 18 modules complete` : 'Lessons, examples and quizzes, level by level',
+      detail: learnDone ? `${learnDone} of 18 topics complete` : 'Lessons, examples and quizzes, level by level',
       href: '/learn',
-      icon: GraduationCap
+      art: 'learn',
+      from: '#3f84b5',
+      to: '#173a5c'
     },
     {
       title: 'Opponent prep',
       detail: lastOpponent
         ? `Last: ${lastOpponent.username} · ${new Date(lastOpponent.generatedAt).toLocaleDateString()}`
-        : 'Study a rival from their last 6 months of games, then play their bot',
+        : 'Study a rival and practise against their style',
       href: '/analyze',
-      icon: Swords
+      art: 'opponent',
+      from: '#8a68b8',
+      to: '#3b2466'
     }
   ];
 
@@ -656,43 +653,52 @@ const DashboardPage: React.FC = () => {
         aria-label="Your numbers"
         className="grid grid-cols-3 divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03] sm:grid-cols-6 sm:divide-x"
       >
-        {stats.map(([label, value]) => (
-          <div key={label} className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-            <p className="text-xs font-medium text-slate-500 dark:text-white/55">{label}</p>
-            <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
-              {isLoadingProfile && (label === 'Rapid' || label === 'Blitz') ? <Skeleton className="h-7 w-14" /> : value}
-            </p>
+        {stats.map(({ label, value, icon: StatIcon, tone }) => (
+          <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-4 sm:py-4">
+            <span className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${tone}`}>
+              <StatIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-slate-500 dark:text-white/55">{label}</p>
+              <p className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
+                {isLoadingProfile && (label === 'Rapid' || label === 'Blitz') ? <Skeleton className="h-7 w-14" /> : value}
+              </p>
+            </div>
           </div>
         ))}
       </section>
 
+      {/* Where to go next, as pictures */}
+      <section aria-label="Keep going">
+        <h2 className={sectionTitle}>Keep going</h2>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {next.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => navigate(item.href)}
+              style={{ background: `linear-gradient(155deg, ${item.from}, ${item.to})`, ['--c-from' as string]: item.from }}
+              className="group flex min-w-0 flex-col overflow-hidden rounded-3xl text-left text-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
+            >
+              <span className="block h-36 px-4 pt-4 transition group-hover:scale-105">
+                <DashArt name={item.art} />
+              </span>
+              <span className="flex flex-1 items-end justify-between gap-3 p-5 pt-2">
+                <span className="min-w-0">
+                  <span className="block text-lg font-extrabold leading-tight">{item.title}</span>
+                  <span className="mt-1 block text-sm leading-snug text-white/85">{item.detail}</span>
+                </span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition group-hover:translate-x-1 group-hover:bg-white/30">
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
         <div className="min-w-0 space-y-8 lg:space-y-10">
-          {/* What to do next */}
-          <section>
-            <h2 className={sectionTitle}>Keep going</h2>
-            <ul className="mt-3 divide-y divide-slate-200 dark:divide-white/10">
-              {next.map((item) => (
-                <li key={item.title}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.href)}
-                    className="group flex w-full min-w-0 items-center gap-3 py-3 text-left sm:gap-4 sm:py-4"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
-                      <item.icon className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-slate-900 dark:text-white">{item.title}</span>
-                      <span className="block truncate text-sm text-slate-500 dark:text-white/55">{item.detail}</span>
-                    </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-primary-700" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
           {/* Report */}
           <section className={panel}>
             <div className="flex items-center justify-between">

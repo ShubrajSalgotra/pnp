@@ -51,23 +51,15 @@ export interface ProgressProviderProps {
 }
 
 export function ProgressProvider({ children, onChange, initial }: ProgressProviderProps) {
-  const [progress, setProgress] = useState<ProgressState>(EMPTY);
-  const [myPuzzles, setMyPz] = useState<MyPuzzle[]>([]);
-  const loaded = useRef(false);
-
-  // Read storage after mount so server rendering (Next.js) matches the first client render.
-  useEffect(() => {
-    setProgress(initial || load<ProgressState>(KEY, EMPTY));
-    setMyPz(load<MyPuzzle[]>(PZ_KEY, []));
-    loaded.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Read saved progress before the first render. Loading it afterwards let the empty
+  // starting state be saved over it, which wiped progress on returning to the page.
+  const [progress, setProgress] = useState<ProgressState>(() => initial || load<ProgressState>(KEY, EMPTY));
+  const [myPuzzles, setMyPz] = useState<MyPuzzle[]>(() => load<MyPuzzle[]>(PZ_KEY, []));
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
   useEffect(() => {
-    if (!loaded.current) return;
     save(KEY, progress);
     onChangeRef.current?.(progress);
   }, [progress]);

@@ -134,6 +134,8 @@ export type Platform = 'chesscom' | 'lichess';
 
 /** Saved progress for one module. */
 export interface ModuleProgress {
+  /** Step the student was last on. */
+  at?: 'lesson' | 'examples' | 'notes' | 'practice' | 'check';
   lesson?: boolean;
   read?: number[];
   ci?: number;
@@ -156,6 +158,8 @@ export interface Placement {
 }
 
 export interface ProgressState {
+  /** Where the student stopped, for the "continue" button. */
+  last?: { mod: string; step: 'lesson' | 'examples' | 'notes' | 'practice' | 'check' };
   mods: Record<string, ModuleProgress>;
   place?: Placement;
   coins: number;

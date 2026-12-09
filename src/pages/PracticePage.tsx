@@ -165,16 +165,11 @@ const PracticePage: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+          <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
             {tab === 'rating' ? 'Puzzles matched to your rating' : 'Fix the mistakes from your games'}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-white/60 sm:text-sm">
-            {tab === 'rating'
-              ? 'Solve to earn coins. When a puzzle is done, play on and the engine analyses every move.'
-              : 'Positions from your own games where a better move was missed.'}
-          </p>
         </div>
         <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
           {TABS.map((item) => (
