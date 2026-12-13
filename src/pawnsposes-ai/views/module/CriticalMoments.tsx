@@ -207,7 +207,7 @@ function Moment({ m, z, i, count, setI }: { m: Module; z: CriticalMoment; i: num
                 setStatus({
                   text: (
                     <>
-                      Clue: look at the piece on <b>{top.u.slice(0, 2)}</b>. Module idea: {m.key[i % m.key.length]}.
+                      Clue: look at the piece on <b>{top.u.slice(0, 2)}</b>.
                     </>
                   ),
                   kind: '',

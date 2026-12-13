@@ -1214,7 +1214,7 @@ const GameReviewPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div>
                     <img
-                      src={whiteAvatar || '/pnp_logo.jpeg'}
+                      src={whiteAvatar || '/pnp_logo.webp'}
                       alt={game.white.name}
                       className="mx-auto h-14 w-14 rounded-full border-2 border-white object-cover shadow dark:border-slate-700"
                     />
@@ -1226,7 +1226,7 @@ const GameReviewPage: React.FC = () => {
                   </div>
                   <div>
                     <img
-                      src={blackAvatar || '/pnp_logo.jpeg'}
+                      src={blackAvatar || '/pnp_logo.webp'}
                       alt={game.black.name}
                       className="mx-auto h-14 w-14 rounded-full border-2 border-white object-cover shadow dark:border-slate-700"
                     />

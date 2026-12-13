@@ -1892,3 +1892,153 @@
 .ppai .ppb-pc.drag-src svg { opacity: 0.3; }
 .ppai .ppb-ghost { position: fixed; z-index: 100; pointer-events: none; transform: translate(-50%, -50%); filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.4)); }
 .ppai .ppb-ghost svg { width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- lesson text ---------- */
+.ppai .pp-rich {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ppai .pp-rich > * {
+  margin: 0 0 12px;
+}
+.ppai .pp-rich h3 {
+  margin: 20px 0 8px;
+  font: 700 17px/1.35 var(--pp-serif);
+  color: var(--pp-forest);
+}
+.ppai .pp-rich ul,
+.ppai .pp-rich ol {
+  padding-left: 20px;
+}
+.ppai .pp-rich ul {
+  list-style: disc;
+}
+.ppai .pp-rich ol {
+  list-style: decimal;
+}
+.ppai .pp-rich li {
+  margin-bottom: 6px;
+}
+.ppai .pp-rich code {
+  font-size: 0.85em;
+  background: var(--pp-soft);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.ppai .pp-rich a {
+  color: var(--pp-forest-2);
+  text-decoration: underline;
+}
+.ppai .pp-rich.pp-kbox {
+  margin-top: 14px;
+}
+.ppai .pp-readonly > .pp-explayer.fit {
+  margin: 8px 0 18px;
+}
+
+/* ---------- audio reading ---------- */
+.ppai .pp-reader {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--pp-line);
+  border-radius: 999px;
+  background: var(--pp-gold-soft);
+  font-size: 13px;
+}
+.ppai .pp-reader-play,
+.ppai .pp-reader-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 12px;
+  border: 0;
+  border-radius: 999px 0 0 999px;
+  background: none;
+  color: var(--pp-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ppai .pp-reader-more {
+  padding: 6px 9px 6px 6px;
+  border-left: 1px solid var(--pp-line);
+  border-radius: 0 999px 999px 0;
+}
+.ppai .pp-reader-play.on {
+  background: var(--pp-forest);
+  color: #fff;
+}
+.ppai .pp-reader-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 240px;
+  padding: 12px;
+  border: 1px solid var(--pp-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(20, 33, 26, 0.16);
+}
+.ppai .pp-reader-menu label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--pp-muted);
+}
+.ppai .pp-reader-menu select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--pp-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--pp-ink);
+}
+.ppai .pp-reader-menu small {
+  color: var(--pp-muted);
+}
+.ppai .pp-saying {
+  background-color: var(--pp-gold-soft);
+  border-radius: 6px;
+}
+::highlight(pp-say) {
+  background-color: #ffcb3d;
+  color: #14211a;
+}
+
+/* Boards inside a text card sit above their controls instead of beside the text. */
+.ppai .pp-readonly > .pp-explayer.fit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ppai .pp-readonly > .pp-explayer.fit > .pp-exboard,
+.ppai .pp-readonly > .pp-explayer.fit > .pp-exside {
+  width: 100%;
+  max-width: 440px;
+}
+.ppai .pp-mcwrap {
+  margin-inline: auto;
+}
+.ppai .pp-readonly > .pp-explayer.fit > .pp-exside {
+  max-height: none;
+  overflow: visible;
+}
+
+/* Board, its arrows and the header fit one screen without scrolling the page. */
+@media (min-width: 901px) {
+  .ppai .pp-mgrid,
+  .ppai .pp-explayer.fit {
+    margin-top: 0;
+  }
+  .ppai .pp-panel > .pp-explayer.fit > .pp-exboard {
+    width: clamp(320px, calc(100dvh - 175px), 720px);
+  }
+  .ppai .pp-panel > .pp-explayer.fit > .pp-exside {
+    max-height: calc(100dvh - 110px);
+  }
+}

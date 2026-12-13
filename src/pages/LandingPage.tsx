@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowRight, Brain, Check, ChevronLeft, ChevronRight, GraduationCap, Pause, Play, Plus, Target } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronLeft, ChevronRight, Pause, Play, Plus } from 'lucide-react';
 import { AchievementCard, PhotoJourney } from '../components/landing/PhotoJourney';
 import { DemoRequestModal } from '../components/landing/DemoRequestModal';
 import { LandingFooter } from '../components/landing/LandingFooter';
 import { Reveal, TiltCard } from '../components/landing/Motion';
+import { TeachVideos } from '../components/landing/TeachVideos';
+import { StudentArea } from '../components/landing/StudentArea';
+import { WhatWeDo } from '../components/landing/WhatWeDo';
 import { scrollToSection } from '../components/landing/scrollToSection';
 import {
   ACHIEVEMENTS,
   FAQS,
-  OFFERINGS,
   PRICING_PLANS,
   SITE_CONTACT,
   STEPS
@@ -19,7 +21,6 @@ import '../components/landing/showcase.css';
 
 const DEMO_HASH = '#book-demo';
 const SLIDE_MS = 3800;
-const offeringIcons = [GraduationCap, Brain, Target];
 
 const sectionClass = 'mx-auto max-w-7xl px-5 sm:px-8';
 const eyebrowClass = 'text-xs font-semibold uppercase tracking-[0.18em] text-gold-700 sm:text-sm';
@@ -32,7 +33,7 @@ const textColumnClass = 'px-5 sm:px-8 lg:pl-[max(3rem,calc((100vw-90rem)/2))] lg
 /* Sizes follow both screen width and height, so short laptops do not overflow. */
 const bodyClass = 'max-w-xl text-base leading-7 text-gray-600 sm:text-lg sm:leading-8 lg:text-[clamp(1.05rem,min(1.45vw,2.5vh),1.375rem)] lg:leading-relaxed';
 
-/** "How it works" stays pinned on one screen; each screen of scrolling shows the next step. */
+/** "How we teach" stays pinned on one screen; each screen of scrolling shows the next step. */
 const useStoryStep = () => {
   const storyRef = useRef<HTMLElement>(null);
   const [activeStep, setActiveStep] = useState(0);
@@ -129,21 +130,23 @@ const LandingPage: React.FC = () => {
             onClick={(event) => scrollToSection(event, 'how-it-works')}
             className="mt-8 hidden w-fit items-center gap-2 text-base font-semibold text-gray-500 transition hover:text-gray-900 lg:inline-flex"
           >
-            See how it works
+            See how we teach
             <ArrowDown className="h-4 w-4 motion-safe:animate-bounce" />
           </a>
         </div>
       </section>
 
-      {/* Height = 1 screen + 3 step changes of one screen each + a short hold */}
+      {/* Height = 1 screen + 2 step changes of one screen each + a short hold */}
       <section
         ref={storyRef}
         id="how-it-works"
-        className="relative h-[440vh] supports-[height:100svh]:h-[440svh]"
+        className="relative h-[340vh] supports-[height:100svh]:h-[340svh]"
       >
         <div ref={stageRef} className="sticky top-0 h-screen overflow-hidden supports-[height:100svh]:h-[100svh]">
           <div className={`flex h-full flex-col pt-20 ${splitClass}`}>
-            <div ref={storySlotRef} className="showcase-glow h-[40%] flex-shrink-0 lg:order-2 lg:h-full" />
+            <div ref={storySlotRef} className="showcase-glow h-[46%] min-h-0 flex-shrink-0 lg:order-2 lg:h-full">
+              <TeachVideos active={activeStep} />
+            </div>
             {/* All steps share one grid cell; only the active one is visible */}
             <div className={`grid min-h-0 flex-1 lg:order-1 lg:h-full ${textColumnClass}`}>
               {STEPS.map((step, index) => (
@@ -153,7 +156,7 @@ const LandingPage: React.FC = () => {
                     index === activeStep ? 'is-active' : index < activeStep ? 'is-past' : ''
                   }`}
                 >
-                  <p className={eyebrowClass}>How it works · Step {index + 1} of {STEPS.length}</p>
+                  <p className={eyebrowClass}>How we teach · Step {index + 1} of {STEPS.length}</p>
                   <h2 className="mt-3 text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[clamp(2.5rem,min(4.2vw,8vh),4.5rem)]">
                     {step.title}
                   </h2>
@@ -208,20 +211,17 @@ const LandingPage: React.FC = () => {
             <p className={eyebrowClass}>What we do</p>
             <h2 className={headingClass}>Coaching, analysis and practice in one place.</h2>
           </Reveal>
-          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {OFFERINGS.map((item, index) => {
-              const Icon = offeringIcons[index];
-              return (
-                <Reveal key={item.title} delay={index * 90}>
-                  <TiltCard className="h-full rounded-2xl border border-black/[0.08] bg-[#fafaf7] p-7">
-                    <Icon className="h-6 w-6 text-primary-700" />
-                    <h3 className="mt-5 text-xl font-bold">{item.title}</h3>
-                    <p className="mt-2 text-base leading-7 text-gray-600">{item.text}</p>
-                  </TiltCard>
-                </Reveal>
-              );
-            })}
-          </div>
+          <WhatWeDo />
+        </div>
+      </section>
+
+      <section id="inside" className="scroll-mt-10 border-t border-black/[0.07] py-20 sm:py-24">
+        <div className={sectionClass}>
+          <Reveal>
+            <p className={eyebrowClass}>For our students</p>
+            <h2 className={headingClass}>What you get after you log in.</h2>
+          </Reveal>
+          <StudentArea />
         </div>
       </section>
 

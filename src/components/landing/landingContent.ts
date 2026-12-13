@@ -11,28 +11,34 @@ export const HERO_CAPTION = 'Starting position';
 
 export const STEPS = [
   {
-    title: 'Book a free demo',
-    text: 'Tell us the age, current level and goals. We use the free demo to understand the student and suggest where to begin.',
-    points: ['Kids, tournament players and adults', 'Online, in-person or hybrid'],
-    caption: '1. e4 e5 · The game opens'
+    title: 'Spot the tactic first',
+    text: 'Students do not just hear the answer. The coach puts a position on the board and lets them find the idea themselves.',
+    points: ['X-rays, forks and mating patterns', 'Calculate before you move'],
+    clips: [
+      { file: 'x-ray', label: 'X-ray attacks' },
+      { file: 'mate-in-3', label: 'Mate in 3' },
+      { file: 'calculate', label: 'Calculation' }
+    ]
   },
   {
-    title: 'We study the games',
-    text: 'Recent games from Chess.com or Lichess are analysed to find the mistakes that keep coming back.',
-    points: ['Openings, tactics and endgames', 'Playing style and weak areas'],
-    caption: '2. Bc4 Nc6 · f7 is the weak square'
+    title: 'Learn to make a plan',
+    text: 'Good moves come from knowing what you are playing for. Lessons show where the pieces belong and which weakness to attack.',
+    points: ['Outposts and pawn structure', 'Long-term thinking in the middlegame'],
+    clips: [
+      { file: 'outpost', label: 'Outposts' },
+      { file: 'pawn-structure', label: 'Pawn breaks' },
+      { file: 'planning', label: 'Planning' }
+    ]
   },
   {
-    title: 'You get a clear plan',
-    text: 'Coaching focuses on what will make the biggest difference first, in plain language for students and parents.',
-    points: ['One-to-one attention', 'Priorities matched to the level'],
-    caption: '3. Qh5 Nf6?? · One mistake appears'
-  },
-  {
-    title: 'Practise until it sticks',
-    text: 'Puzzles and practice games built around those weak spots turn lessons into habits you can use at the board.',
-    points: ['Puzzles from your own weaknesses', 'Progress you can track'],
-    caption: '4. Qxf7# · Pattern learned'
+    title: 'Be ready for the game',
+    text: 'Before a tournament we prepare for the opening the opponent actually plays, and drill the traps and checks that decide games.',
+    points: ['Opponent-specific preparation', 'Opening traps and king safety'],
+    clips: [
+      { file: 'tournament-prep', label: 'Tournament prep' },
+      { file: 'opening-traps', label: 'Opening traps' },
+      { file: 'king-safety', label: 'King safety' }
+    ]
   }
 ];
 
@@ -53,21 +59,21 @@ export const OFFERINGS = [
 
 // Order here is the order in the home page showcase. Wording follows the text on each photo.
 export const ACHIEVEMENTS = [
-  { name: 'Isaac Rajeev', achievement: 'Champion, 6/6 · LJCC Under 8', src: '/achievements/new/9.jpeg' },
-  { name: 'Sofia-Maria Stangu', achievement: 'Romania National Junior Champion 2026', src: '/achievements/new/4.jpeg' },
-  { name: 'Diego Christian Alfo', achievement: 'Winner · Torneo Autunnale Paolo Boi 2026', src: '/achievements/new/2.jpeg' },
-  { name: 'Ayaana', achievement: '1st place · Phoenix Rising Tournament', src: '/achievements/new/8.jpeg' },
-  { name: 'Arjun and Aaryan', achievement: 'Team bronze · Under 9, Nottinghamshire', src: '/achievements/new/5.jpeg' },
-  { name: 'Sofia-Maria Stangu', achievement: '7/7 · National Youth Team Blitz 2026', src: '/achievements/new/3.jpeg' },
-  { name: 'Arish', achievement: 'Represented England · European Youth 2026', src: '/achievements/new/7.jpeg' },
-  { name: 'Diego Alfo', achievement: 'National Master norm achieved', src: '/achievements/new/1-poster.jpeg' },
-  { name: 'Arish Praharaj', achievement: 'European Youth Chess Championships 2026', src: '/achievements/new/6.jpeg' },
-  { name: 'Arin', achievement: 'U10 Champion · CSC Junior Grand Prix', src: '/achievements/new/15.jpeg' },
-  { name: 'Dharrshant and Thaara', achievement: "Medal winners · Lotus's Kajang, Malaysia", src: '/achievements/new/10.jpeg' },
-  { name: 'Diego', achievement: 'Champion · Torneo WE XVIII Kodokan', src: '/achievements/new/11.jpeg' },
-  { name: 'Arin', achievement: 'Trophy and medal · CSC Grand Prix 2026', src: '/achievements/new/14.jpeg' },
-  { name: 'Diego', achievement: '1st place · Open A, Messina 2026', src: '/achievements/new/12.jpeg' },
-  { name: 'Arin', achievement: 'London Chess Classic 2026', src: '/achievements/new/13.jpeg' }
+  { name: 'Isaac Rajeev', achievement: 'Champion, 6/6 · LJCC Under 8', src: '/achievements/new/9.webp' },
+  { name: 'Sofia-Maria Stangu', achievement: 'Romania National Junior Champion 2026', src: '/achievements/new/4.webp' },
+  { name: 'Diego Christian Alfo', achievement: 'Winner · Torneo Autunnale Paolo Boi 2026', src: '/achievements/new/2.webp' },
+  { name: 'Ayaana', achievement: '1st place · Phoenix Rising Tournament', src: '/achievements/new/8.webp' },
+  { name: 'Arjun and Aaryan', achievement: 'Team bronze · Under 9, Nottinghamshire', src: '/achievements/new/5.webp' },
+  { name: 'Sofia-Maria Stangu', achievement: '7/7 · National Youth Team Blitz 2026', src: '/achievements/new/3.webp' },
+  { name: 'Arish', achievement: 'Represented England · European Youth 2026', src: '/achievements/new/7.webp' },
+  { name: 'Diego Alfo', achievement: 'National Master norm achieved', src: '/achievements/new/1-poster.webp' },
+  { name: 'Arish Praharaj', achievement: 'European Youth Chess Championships 2026', src: '/achievements/new/6.webp' },
+  { name: 'Arin', achievement: 'U10 Champion · CSC Junior Grand Prix', src: '/achievements/new/15.webp' },
+  { name: 'Dharrshant and Thaara', achievement: "Medal winners · Lotus's Kajang, Malaysia", src: '/achievements/new/10.webp' },
+  { name: 'Diego', achievement: 'Champion · Torneo WE XVIII Kodokan', src: '/achievements/new/11.webp' },
+  { name: 'Arin', achievement: 'Trophy and medal · CSC Grand Prix 2026', src: '/achievements/new/14.webp' },
+  { name: 'Diego', achievement: '1st place · Open A, Messina 2026', src: '/achievements/new/12.webp' },
+  { name: 'Arin', achievement: 'London Chess Classic 2026', src: '/achievements/new/13.webp' }
 ];
 
 export const PRICING_PLANS = [

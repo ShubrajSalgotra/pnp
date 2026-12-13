@@ -1,16 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ALL_MODULES, useNav } from '../../lib/nav';
 import type { Step } from '../../lib/nav';
 import { useProgress } from '../../lib/progress';
-import { CRITICAL } from '../../data/critical';
 import { Icon } from '../../components/ui';
 import type { Module, ModuleProgress } from '../../types';
-import { ConceptLesson, SimpleLesson } from './Lesson';
+import { Lesson } from './Lesson';
 import { Examples } from './Examples';
 import { Notes } from './Notes';
 import { Practice } from './Practice';
 import { Checkpoint } from './Checkpoint';
-import { NextButton } from './shared';
+import { useTopic } from '../../lib/topic';
+import { ReaderBar } from '../../components/ReaderBar';
 
 const STEPS: [Step, string, string][] = [
   ['lesson', 'Lesson', 'book'],
@@ -22,14 +22,10 @@ const STEPS: [Step, string, string][] = [
 
 export function stepDone(m: Module, p: ModuleProgress): Record<Step, boolean> {
   return {
-    lesson: m.concepts ? (p.read || []).length >= m.concepts.length : !!p.lesson,
+    lesson: (p.read || []).length >= m.parts,
     examples: !!p.examples,
     notes: !!p.notes,
-    practice: m.drill
-      ? Object.keys(p.dr || {}).length >= m.drill.length
-      : m.pz
-        ? (p.pz || 0) >= m.pz.length
-        : !!p.prac,
+    practice: (p.pzs || []).length >= m.practice,
     check: !!p.pass,
   };
 }
@@ -43,6 +39,8 @@ export function ModuleView() {
   const k = L.mods.findIndex((x) => x.id === m.id);
   const p = mod(m.id);
   const done = stepDone(m, p);
+  const { topic, failed, retry } = useTopic(m.id);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.querySelector('.ppai .pp-full')?.scrollTo(0, 0);
@@ -56,8 +54,6 @@ export function ModuleView() {
       mods: { ...s.mods, [m.id]: { ...(s.mods[m.id] || {}), at: nav.step } },
     }));
   }, [m.id, nav.step, update]);
-
-  const hasPractice = !!m.drill || !!m.pz || (CRITICAL[m.id] || []).length > 0;
 
   return (
     <div className="pp-module">
@@ -81,23 +77,27 @@ export function ModuleView() {
             </button>
           ))}
         </div>
+        {topic && <ReaderBar key={`reader-${m.id}-${nav.step}`} target={panel} />}
       </header>
-      <div className="pp-panel" key={m.id + nav.step}>
-        {nav.step === 'lesson' && (m.concepts ? <ConceptLesson m={m} /> : <SimpleLesson m={m} />)}
-        {nav.step === 'examples' && <Examples m={m} />}
-        {nav.step === 'notes' && <Notes m={m} />}
-        {nav.step === 'practice' &&
-          (hasPractice ? (
-            <Practice m={m} />
-          ) : (
-            <div className="pp-card pp-pad">
-              <p>Practice for this module is coming soon.</p>
-              <div className="pp-ctas">
-                <NextButton to="check" label="Take the checkpoint" />
-              </div>
-            </div>
-          ))}
-        {nav.step === 'check' && <Checkpoint m={m} />}
+      <div className="pp-panel" key={m.id + nav.step} ref={panel}>
+        {!topic ? (
+          <div className="pp-card pp-pad">
+            <p role="status">{failed ? "This topic couldn't be loaded. Check your connection." : 'Loading the topic…'}</p>
+            {failed && (
+              <button type="button" className="pp-btn gold" onClick={retry}>
+                Try again
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {nav.step === 'lesson' && <Lesson m={m} topic={topic} />}
+            {nav.step === 'examples' && <Examples m={m} topic={topic} />}
+            {nav.step === 'notes' && <Notes m={m} topic={topic} />}
+            {nav.step === 'practice' && <Practice m={m} topic={topic} />}
+            {nav.step === 'check' && <Checkpoint m={m} topic={topic} />}
+          </>
+        )}
       </div>
     </div>
   );

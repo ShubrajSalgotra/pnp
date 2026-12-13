@@ -13,10 +13,12 @@ interface Props {
   /** Shown beside the board, above and below the move note. */
   top?: ReactNode;
   bottom?: ReactNode;
+  /** Set false when several boards share a page, so arrow keys don't move them all. */
+  keys?: boolean;
 }
 
 /** Steps through an annotated example, move by move. Arrow keys work too. */
-export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props) {
+export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom, keys = true }: Props) {
   const [t, setT] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const n = ex.moves.length;
@@ -33,9 +35,10 @@ export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props)
       if (e.key === 'ArrowRight') setT((c) => Math.min(n, c + 1));
       if (e.key === 'ArrowLeft') setT((c) => Math.max(0, c - 1));
     };
+    if (!keys) return;
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [n]);
+  }, [n, keys]);
 
   const finishedRef = useRef(onFinished);
   finishedRef.current = onFinished;
@@ -79,6 +82,7 @@ export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props)
           arrows={last ? [{ from: last[0], to: last[1] }] : []}
           ariaLabel={`${ex.title}, move ${t} of ${n}`}
         />
+        {n > 0 && (
         <div className="pp-ctrl">
           <button type="button" onClick={() => go(0)} aria-label="Back to the start">
             <Icon name="redo" />
@@ -93,9 +97,11 @@ export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props)
             <Icon name="arrow" />
           </button>
         </div>
+        )}
       </div>
       <div className="pp-exside">
         {top}
+        {(n > 0 || ex.intro) && (
         <Status kind={n && t === n ? 'ok' : ''}>
           {t ? (
             <>
@@ -105,6 +111,7 @@ export function ExamplePlayer({ ex, showMoves, onFinished, top, bottom }: Props)
             ex.intro || 'Press the arrow, or use the arrow keys, to step through.'
           )}
         </Status>
+        )}
         {showMoves && n > 0 && (
           <div className="pp-mlist">
             {rows.map((r) => (
