@@ -87,63 +87,48 @@ const PracticeHubPage: React.FC = () => {
   const current = list[Math.min(idx, list.length - 1)];
 
   return (
-    <div className="landing-font min-h-screen bg-white">
+    <div className="landing-font bg-white sm:min-h-[calc(100dvh-4rem)]">
       <div className="ppai pr-page">
-        <div className="pp-split">
-          <div className="pp-top">
-            <header className="pp-hero">
-              <span className="pp-lbl">Practice</span>
-              <h1>
-                Puzzles by <span className="k">topic.</span>
-              </h1>
-              <p className="pp-sub">
-                Pick a topic and a rating, then find the best move. Right-click and drag to draw arrows. {solved.length} of {ALL.length} solved.
-              </p>
-            </header>
-
-            <label className="pr-filter">
-              <span className="pp-lbl">Topic</span>
-              <select value={topic} onChange={(e) => setTopic(e.target.value)} className="pp-in">
-                <option value="all">All topics ({ALL.length})</option>
-                {/* Topics without puzzles yet stay hidden */}
-                {GROUPS.filter((g) => g.topics.some(([id]) => count(id) > 0)).map((g) => (
-                  <optgroup key={g.name} label={g.name}>
-                    {g.topics.filter(([id]) => count(id) > 0).map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name} ({count(id)})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-
-            <div className="pp-chips pr-bands" role="group" aria-label="Rating">
-              {BANDS.map(([name], i) => (
-                <button key={name} type="button" className={'pp-chip' + (i === band ? ' on' : '')} aria-pressed={i === band} onClick={() => setBand(i)}>
-                  {name}
-                </button>
+        <div className="pr-layout">
+          <div className="pr-filters">
+            <select value={topic} onChange={(e) => setTopic(e.target.value)} className="pp-in" aria-label="Topic">
+              <option value="all">All topics</option>
+              {/* Topics without puzzles yet stay hidden */}
+              {GROUPS.filter((g) => g.topics.some(([id]) => count(id) > 0)).map((g) => (
+                <optgroup key={g.name} label={g.name}>
+                  {g.topics.filter(([id]) => count(id) > 0).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-            </div>
+            </select>
+            <select value={band} onChange={(e) => setBand(Number(e.target.value))} className="pp-in" aria-label="Rating">
+              {BANDS.map(([name], i) => (
+                <option key={name} value={i}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {current ? (
             <PuzzlePlay
               key={current.id}
               puzzle={current}
-              position={`${Math.min(idx, list.length - 1) + 1} of ${list.length}`}
+              position={`${Math.min(idx, list.length - 1) + 1} / ${list.length}`}
               solved={solved.includes(current.id)}
               onSolved={() => markSolved(current.id)}
               onPrev={idx > 0 ? () => setIdx(idx - 1) : undefined}
               onNext={idx < list.length - 1 ? () => setIdx(idx + 1) : undefined}
             />
           ) : (
-            <div className="pp-bottom">
+            <div className="pr-turn-row">
               <Status>No puzzles match these filters. Try another rating.</Status>
             </div>
           )}
         </div>
-
       </div>
     </div>
   );
@@ -167,10 +152,7 @@ function PuzzlePlay({ puzzle, position, solved, onSolved, onPrev, onNext }: Play
   const [marks, setMarks] = useState<Record<string, MarkKind>>({});
   const [arrows, setArrows] = useState<Arrow[]>([]);
   const [bounce, setBounce] = useState<{ from: string; to: string; n: number } | null>(null);
-  const [status, setStatus] = useState<{ text: React.ReactNode; kind: StatusKind }>({
-    text: `${side === 'w' ? 'White' : 'Black'} to move. Find the best move.`,
-    kind: ''
-  });
+  const [status, setStatus] = useState<{ text: React.ReactNode; kind: StatusKind }>({ text: '', kind: '' });
   const timer = useRef<number | undefined>(undefined);
   const boardRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -260,7 +242,7 @@ function PuzzlePlay({ puzzle, position, solved, onSolved, onPrev, onNext }: Play
   const showMove = () => {
     const move = puzzle.moves[ply];
     setArrows([{ from: move.slice(0, 2), to: move.slice(2, 4), color: '#1F7A4D' }]);
-    setStatus({ text: <>The move is <b>{sanOf(fen, move)}</b>. Play it on the board.</>, kind: '' });
+    setStatus({ text: <>Play <b>{sanOf(fen, move)}</b></>, kind: '' });
   };
 
   const restart = () => {
@@ -271,25 +253,34 @@ function PuzzlePlay({ puzzle, position, solved, onSolved, onPrev, onNext }: Play
     setLocked(false);
     setMarks({});
     setArrows([]);
-    setStatus({ text: `${side === 'w' ? 'White' : 'Black'} to move. Find the best move.`, kind: '' });
+    setStatus({ text: '', kind: '' });
   };
+
+  const colour = side === 'w' ? 'White' : 'Black';
 
   return (
     <>
-      <div className="pp-boardcol" ref={boardRef}>
+      <div className="pr-turn-row">
+        <div className={'pr-turn ' + side + (status.kind ? ' ' + status.kind : '')} role="status" aria-live="polite">
+          <i />
+          <span>
+            <b>{done ? 'Solved!' : `${colour} to move`}</b>
+            {!done && status.text && <small>{status.text}</small>}
+          </span>
+        </div>
+      </div>
+      <div className="pr-board" ref={boardRef}>
         <Board fen={fen} orientation={side} lastMove={last} dests={dests} locked={locked} onMove={onMove} marks={marks} arrows={arrows} bounce={bounce} />
       </div>
-      <div className="pp-side pp-bottom">
-        <span className={'pr-turn ' + side}>
-          <i />
-          {side === 'w' ? 'White' : 'Black'} to move
-        </span>
-        <span className="pp-lbl">
-          Puzzle {position} · {TOPIC_NAME[puzzle.topic]} · rating {puzzle.rating}
-          {solved ? ' · solved' : ''}
-        </span>
-        <Status kind={status.kind}>{status.text}</Status>
-        {done && <EnginePanel fen={fen} analysis={analysis} onShowBest={(a) => setArrows([a])} />}
+      <div className="pr-controls">
+        <div className="pr-nav">
+          <button type="button" className="pp-btn ghost" disabled={!onPrev} onClick={onPrev} aria-label="Previous puzzle">
+            <Icon name="back" />
+          </button>
+          <button type="button" className="pp-btn dark" disabled={!onNext} onClick={onNext}>
+            Next puzzle <Icon name="arrow" />
+          </button>
+        </div>
         <div className="pp-acts">
           {!done && (
             <>
@@ -297,7 +288,7 @@ function PuzzlePlay({ puzzle, position, solved, onSolved, onPrev, onNext }: Play
                 <Icon name="bulb" /> Hint
               </button>
               <button type="button" className="pp-btn ghost sm" onClick={showMove}>
-                <Icon name="eye" /> Show move
+                <Icon name="eye" /> Answer
               </button>
             </>
           )}
@@ -305,14 +296,11 @@ function PuzzlePlay({ puzzle, position, solved, onSolved, onPrev, onNext }: Play
             <Icon name="redo" /> Retry
           </button>
         </div>
-        <div className="pp-ctas">
-          <button type="button" className="pp-btn ghost" disabled={!onPrev} onClick={onPrev}>
-            Previous
-          </button>
-          <button type="button" className="pp-btn dark" disabled={!onNext} onClick={onNext}>
-            Next puzzle <Icon name="arrow" />
-          </button>
-        </div>
+        {done && <EnginePanel fen={fen} analysis={analysis} onShowBest={(a) => setArrows([a])} />}
+        <p className="pr-meta">
+          {position} · {TOPIC_NAME[puzzle.topic]} · {puzzle.rating}
+          {solved ? ' · solved ✓' : ''}
+        </p>
       </div>
     </>
   );
@@ -337,31 +325,18 @@ function EnginePanel({
       ? `M${Math.abs(result.score.mate)}`
       : `${result.score.cp * sign >= 0 ? '+' : '−'}${(Math.abs(result.score.cp) / 100).toFixed(1)}`
     : null;
-  const whiteShare = result
-    ? result.score.mate != null
-      ? (result.score.mate * sign > 0 ? 100 : 0)
-      : Math.max(4, Math.min(96, 50 + (result.score.cp * sign) / 12))
-    : 50;
   const over = new Chess(fen).isGameOver();
 
   return (
     <div className="pr-engine">
-      <div className="pr-engine-head">
-        <span className="pp-lbl">Stockfish analysis</span>
-        <span className="pr-engine-score">{over ? 'Game over' : ready ? score ?? '—' : 'Thinking…'}</span>
-      </div>
-      <div className="pr-evalbar" aria-hidden="true">
-        <i style={{ width: `${whiteShare}%` }} />
-      </div>
+      <span>
+        Engine <b>{over ? 'Game over' : ready ? score ?? '—' : '…'}</b>
+      </span>
       {result?.best && !over && (
-        <p className="pp-note">
-          Best move: <b>{sanOf(fen, result.best)}</b>{' '}
-          <button type="button" className="pp-link" onClick={() => onShowBest({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), color: '#1F7A4D' })}>
-            show
-          </button>
-        </p>
+        <button type="button" className="pp-link" onClick={() => onShowBest({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), color: '#1F7A4D' })}>
+          Best: {sanOf(fen, result.best)}
+        </button>
       )}
-      <p className="pp-note">Play any move for either side to explore.</p>
     </div>
   );
 }

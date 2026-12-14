@@ -23,66 +23,49 @@ export interface Example {
   gi?: number;
 }
 
-export interface Concept {
-  t: string;
-  p: string[];
-  pts: string[];
-  notes: string[];
-  ex?: Example;
-}
-
-/** [question, options, correct index, explanation?] */
-export type QuizQuestion = [string, string[], number, string?];
-
-export interface DrillPuzzle {
-  k: 'pz' | 'cpz';
-  c: number;
-  key: string;
-  t: string;
-}
-export interface DrillSquare {
-  k: 'sq';
-  c: number;
-  q: string;
-  fen: string;
-  ans: Square[];
-  need?: number;
-  why: string;
-  hint?: string;
-}
-export interface DrillChoice {
-  k: 'mc';
-  c: number;
-  q: string;
-  opts: string[];
-  a: number;
-  why: string;
-  fen?: string;
-}
-export interface DrillForm {
-  k: 'form';
-  c: number;
-  q: string;
-  fields: string[];
-}
-export type Drill = DrillPuzzle | DrillSquare | DrillChoice | DrillForm;
-
+/** Menu entry for a topic. Its content is loaded from public/learn/<id>.json. */
 export interface Module {
   id: string;
   t: string;
   s: string;
-  key: string[];
-  notes: string[];
-  quiz: QuizQuestion[];
-  ex: Example[];
-  lesson?: string[];
-  intro?: string;
-  concepts?: Concept[];
-  drill?: Drill[];
-  /** [puzzle key, prompt] */
-  pz?: [string, string][];
-  /** [puzzle key, prompt] for the checkpoint position. */
-  qpos?: [string, string];
+  /** Number of lesson parts. */
+  parts: number;
+  /** Number of practice exercises. */
+  practice: number;
+}
+
+export type Block = { md: string } | { board: { fen: string; side: Color; moves: ExampleMove[] } };
+
+export interface Reading {
+  title: string;
+  group?: string;
+  blocks: Block[];
+}
+
+/** A practice exercise or checkpoint question. */
+export interface Question {
+  title: string;
+  group?: string;
+  task: string;
+  explain: string;
+  hint?: string;
+  fen?: string;
+  /** Answer line to play on the board. */
+  moves?: ExampleMove[];
+  options?: string[];
+  correct?: number;
+}
+
+export interface Topic {
+  id: string;
+  intro: string;
+  lesson: Reading[];
+  examples: Reading[];
+  notes: string;
+  practice: Question[];
+  check: Question[];
+  /** Checkpoint score needed to pass. */
+  pass: number;
 }
 
 export interface Level {

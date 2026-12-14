@@ -1,52 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useProgress } from '../../lib/progress';
-import { useNav } from '../../lib/nav';
-import { CRITICAL } from '../../data/critical';
-import { ExamplePlayer } from '../../components/ExamplePlayer';
-import { Icon } from '../../components/ui';
-import type { Module } from '../../types';
+import type { Module, Topic } from '../../types';
+import { ReadingView } from './ReadingView';
 import { NextButton, Switcher } from './shared';
 
-export function Examples({ m }: { m: Module }) {
+export function Examples({ m, topic }: { m: Module; topic: Topic }) {
   const { updateMod } = useProgress();
-  const nav = useNav();
-  const exs = m.ex;
   const [i, setI] = useState(0);
-  if (!exs.length)
-    return (
-      <div className="pp-card pp-pad">
-        <p>This module has no board examples yet.</p>
-        <div className="pp-ctas">
-          <NextButton to="notes" label="Revision notes" />
-        </div>
-      </div>
-    );
-  const e = exs[Math.min(i, exs.length - 1)];
-  const isLast = i === exs.length - 1;
-  const hasCM = (CRITICAL[m.id] || []).length > 0;
+  const list = topic.examples;
+  const isLast = i === list.length - 1;
+
+  useEffect(() => {
+    if (isLast) updateMod(m.id, (p) => (p.examples ? p : { ...p, examples: true }));
+  }, [isLast, m.id, updateMod]);
 
   return (
-    <ExamplePlayer
-      ex={e}
-      showMoves
-      onFinished={() => {
-        if (isLast) updateMod(m.id, (p) => (p.examples ? p : { ...p, examples: true }));
-      }}
-      top={
-        <div className="pp-exhead">
-          <h2 className="pp-extitle">{e.title}</h2>
-          <Switcher label="Example" index={i} total={exs.length} onChange={setI} />
-        </div>
-      }
-      bottom={
+    <ReadingView
+      key={i}
+      reading={list[i]}
+      head={<Switcher label="Example" index={i} total={list.length} onChange={setI} />}
+      foot={
         <div className="pp-ctas">
-          {e.gi != null && hasCM && (
-            <button type="button" className="pp-btn ghost sm" onClick={() => nav.go({ step: 'practice' })}>
-              <Icon name="target" />
-              Critical moments
+          {!isLast && (
+            <button type="button" className="pp-btn dark" onClick={() => setI(i + 1)}>
+              Next example
             </button>
           )}
-          {isLast && <NextButton to="notes" label="Revision notes" />}
+          <NextButton to="notes" label="Revision notes" />
         </div>
       }
     />

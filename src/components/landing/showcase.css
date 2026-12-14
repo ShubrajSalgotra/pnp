@@ -140,3 +140,67 @@
     gap: 0.75rem;
   }
 }
+
+/* "How we teach" clips: three side by side, the middle one raised */
+.teach { display: grid; height: 100%; min-height: 0; }
+.teach-set {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 20px 24px;
+  container-type: size;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s, visibility 0.45s;
+}
+.teach-set.is-active { opacity: 1; visibility: visible; }
+.teach-card {
+  position: relative;
+  flex: none;
+  /* as large as both the height and a third of the width allow */
+  width: min(31cqw, 50cqh, 300px);
+  aspect-ratio: 9 / 16;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #14211a;
+  box-shadow: 0 18px 44px rgba(20, 33, 26, 0.2);
+  cursor: pointer;
+  transform: translateY(14px);
+  transition: transform 0.35s;
+}
+.teach-card:nth-child(2) { transform: translateY(-14px); }
+.teach-card video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.teach-card span {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.66);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.teach-card svg { flex: none; width: 14px; height: 14px; }
+
+/* Phones: one large clip in front, the other two peeking from behind; tap to bring one forward */
+@media (max-width: 1023px) {
+  .teach-set { gap: 0; padding: 4px 12px 8px; }
+  .teach-card,
+  .teach-card:nth-child(2) { width: min(50cqw, 55cqh); transform: scale(0.82); }
+  .teach-card.is-front { z-index: 1; transform: none; }
+  .teach-card:not(.is-front) span { display: none; }
+  .teach-card:first-child { margin-right: -14cqw; }
+  .teach-card:last-child { margin-left: -14cqw; }
+}

@@ -71,8 +71,8 @@ interface PhotoJourneyProps {
 }
 
 /**
- * The same cards travel with the scroll: a stack in the hero, turning through
- * "how it works", then each one flies into its place in the achievements grid.
+ * The same cards travel with the scroll: a stack in the hero, hidden during
+ * "how we teach", then each one flies into its place in the achievements grid.
  */
 export const PhotoJourney: React.FC<PhotoJourneyProps> = ({
   active, onSelect, heroRef, storyRef, stageRef, storySlotRef, gridRef
@@ -187,7 +187,9 @@ export const PhotoJourney: React.FC<PhotoJourneyProps> = ({
         card.style.transform =
           `translate3d(${pose.x - base / 2}px, ${pose.y - card.offsetHeight / 2}px, 0) ` +
           `perspective(1400px) rotateY(${pose.turn}deg) rotateZ(${pose.tilt}deg) scale(${pose.width / base})`;
-        card.style.opacity = String(pose.opacity);
+        // Cards belong to the hero and the achievements grid only, not "how we teach".
+        const shown = pose.opacity * Math.max(clamp01(1 - arriving * 1.6), clamp01(own * 1.6));
+        card.style.opacity = String(shown);
         card.style.filter = pose.shade < 0.995 ? `brightness(${pose.shade})` : '';
         card.style.zIndex = String(Math.round(pose.width * 10));
         card.style.pointerEvents = arriving < 0.05 && pose.opacity > 0.5 ? 'auto' : 'none';

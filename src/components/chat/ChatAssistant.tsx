@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import PawnsposesChat, { type PawnsposesBooking } from './PawnsposesChat';
 
@@ -38,8 +38,9 @@ async function emailBooking(booking: PawnsposesBooking) {
 const ChatAssistant: React.FC = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   if (currentUser) return null;
-  return <PawnsposesChat onBooked={emailBooking} onNavigate={navigate} />;
+  return <PawnsposesChat onBooked={emailBooking} onNavigate={navigate} hideHint={pathname === '/practice-hub'} />;
 };
 
 export default ChatAssistant;

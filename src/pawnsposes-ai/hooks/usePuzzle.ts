@@ -12,12 +12,14 @@ export interface PuzzleOptions {
   onSolve?: (clean: boolean) => void;
 }
 
+const NONE: PuzzleStep[] = [];
 const sideName = (fen: string) => (sideToMove(fen) === 'w' ? 'White' : 'Black');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Runs one of the built-in puzzles: checks moves, plays replies, gives hints. */
-export function usePuzzle(key: string, opts: PuzzleOptions = {}) {
-  const steps: PuzzleStep[] = PUZZLES[key] || [];
+export function usePuzzle(key: string | PuzzleStep[], opts: PuzzleOptions = {}) {
+  // A built-in puzzle name, or the steps themselves (keep that array stable between renders).
+  const steps: PuzzleStep[] = typeof key === 'string' ? PUZZLES[key] || NONE : key;
   const [i, setI] = useState(0);
   const [fen, setFen] = useState(steps[0]?.fen || '8/8/8/8/8/8/8/8 w - - 0 1');
   const [dests, setDests] = useState<Dests | null>(steps[0]?.legal || null);
@@ -34,7 +36,7 @@ export function usePuzzle(key: string, opts: PuzzleOptions = {}) {
   optsRef.current = opts;
 
   const reset = useCallback(() => {
-    const s = PUZZLES[key] || [];
+    const s = steps;
     failed.current = false;
     setI(0);
     setFen(s[0]?.fen || '');
@@ -45,7 +47,7 @@ export function usePuzzle(key: string, opts: PuzzleOptions = {}) {
     setArrows([]);
     setSolved(false);
     setStatus({ text: optsRef.current.intro || (s[0] ? `Your turn. ${sideName(s[0].fen)} to move.` : ''), kind: '' });
-  }, [key]);
+  }, [steps]);
 
   useEffect(() => {
     alive.current = true;

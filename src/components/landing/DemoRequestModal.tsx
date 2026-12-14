@@ -149,7 +149,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
         <Dialog.Overlay className="landing-modal-overlay fixed inset-0 z-[60] bg-[#0b1a12]/55 backdrop-blur-sm" />
         <Dialog.Content className="landing-font landing-modal fixed left-1/2 top-1/2 z-[61] flex max-h-[96vh] w-[calc(100vw-1.5rem)] max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl focus:outline-none md:max-w-4xl">
           <aside className="relative hidden w-[38%] flex-shrink-0 bg-primary-900 md:block" aria-hidden="true">
-            <img src="/achievements/arish_praharaj.jpeg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <img src="/achievements/arish_praharaj.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b1a12] via-[#0b1a12]/80 to-transparent p-6 pt-20 text-white">
               <p className="text-lg font-bold leading-snug">Students making their moves count.</p>
               <ul className="mt-3 space-y-1.5 text-sm text-white/85">

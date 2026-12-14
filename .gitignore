@@ -29,4 +29,4 @@ yarn-error.log*
 
 # Firebase Admin SDK credentials
 serviceAccountKey.json
-*.firebase-adminsdk*.json
+*.firebase-adminsdk*.jsonscripts/media/originals/

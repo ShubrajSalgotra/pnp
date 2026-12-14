@@ -5,7 +5,7 @@ import { SITE_CONTACT } from './landingContent';
 import { scrollToSection } from './scrollToSection';
 
 const sectionLinks = [
-  { label: 'How it works', id: 'how-it-works' },
+  { label: 'How we teach', id: 'how-it-works' },
   { label: 'Students', id: 'students' },
   { label: 'Plans', id: 'plans' },
   { label: 'FAQ', id: 'faq' }
@@ -19,7 +19,7 @@ export const LandingFooter: React.FC<{ onBookDemo: () => void }> = ({ onBookDemo
     <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr]">
       <div className="col-span-2 lg:col-span-1">
         <div className="flex items-center gap-2.5">
-          <img src="/pnp_logo.jpeg" alt="" loading="lazy" className="h-9 w-9 rounded-full object-cover" />
+          <img src="/pnp_logo.webp" alt="" loading="lazy" className="h-9 w-9 rounded-full object-cover" />
           <span className="text-base font-bold tracking-tight text-gray-950">Pawnsposes</span>
         </div>
         <p className="mt-4 max-w-xs text-sm leading-6 text-gray-600">

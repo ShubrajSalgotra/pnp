@@ -262,6 +262,7 @@ export function useChessboardInteraction({
         borderRadius: '2px',
         width: '100%',
         height: '100%',
+        touchAction: 'none' as const,
         cursor: selectedSquare ? ('pointer' as const) : ('default' as const),
       },
     }),

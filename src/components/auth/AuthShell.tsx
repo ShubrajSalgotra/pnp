@@ -25,7 +25,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, tab, chil
 
     <div className="relative mx-auto w-full max-w-md">
       <div className="mb-3 text-center">
-        <img src="/pnp_logo.jpeg" alt="Pawnsposes" className="mx-auto mb-1 h-9 w-9 rounded-full object-cover" />
+        <img src="/pnp_logo.webp" alt="Pawnsposes" className="mx-auto mb-1 h-9 w-9 rounded-full object-cover" />
         <h1 className="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">{title}</h1>
         <p className="text-sm text-gray-600">{subtitle}</p>
       </div>

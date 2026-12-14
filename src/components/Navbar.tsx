@@ -68,7 +68,7 @@ const Navbar: React.FC = () => {
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:h-16 sm:gap-4 lg:px-4">
             <Link to="/" className="group flex min-w-0 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 transition">
               <img
-                src="/pnp_logo.jpeg"
+                src="/pnp_logo.webp"
                 alt="Pawnsposes logo"
                 className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/20 sm:h-9 sm:w-9"
               />
