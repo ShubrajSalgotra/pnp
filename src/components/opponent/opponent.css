@@ -1,0 +1,93 @@
+/* Opponent prep: home hero and the full screen bot setup */
+
+.op-float { animation: op-float 4s ease-in-out infinite; }
+@keyframes op-float {
+  50% { transform: translateY(-10px); }
+}
+
+.op-in { animation: op-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes op-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+}
+
+.op-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  color: #fff;
+  background: radial-gradient(circle at 50% 30%, #14775a 0%, #0b3b33 45%, #07151c 100%);
+}
+
+/* big faint pieces drifting up behind everything */
+.op-drift {
+  position: absolute;
+  bottom: -20vh;
+  opacity: 0.12;
+  animation: op-drift linear infinite;
+  pointer-events: none;
+}
+@keyframes op-drift {
+  to { transform: translateY(-140vh) rotate(40deg); }
+}
+
+/* game cards flying into the bot */
+.op-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 10px;
+  opacity: 0;
+  background: repeating-conic-gradient(#10b981 0 25%, #ecfdf5 0 50%) 0 0 / 28px 28px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  animation: op-eat 2.4s cubic-bezier(0.5, 0, 0.75, 0.4) infinite;
+}
+@keyframes op-eat {
+  0% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1.1); }
+  20% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.2); }
+}
+
+.op-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 3px solid rgba(110, 231, 183, 0.5);
+  animation: op-ring 2s ease-out infinite;
+}
+@keyframes op-ring {
+  from { transform: scale(0.65); opacity: 1; }
+  to { transform: scale(1.25); opacity: 0; }
+}
+
+.op-eye { animation: op-blink 3s infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes op-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+.op-jump { animation: op-jump 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 2; }
+@keyframes op-jump {
+  40% { transform: translateY(-26px) scale(1.08); }
+}
+
+.op-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 14px;
+  border-radius: 3px;
+  animation: op-burst 1s ease-out both;
+}
+@keyframes op-burst {
+  to { transform: translate(var(--x), var(--y)) rotate(320deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op-float, .op-drift, .op-card, .op-ring, .op-eye, .op-jump, .op-burst, .op-in { animation: none; }
+}

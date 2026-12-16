@@ -131,6 +131,8 @@ export interface ModuleProgress {
   cm?: Record<number, number>;
   form?: Record<number, string>;
   pass?: boolean;
+  /** Play stations finished, for topics taught as games. */
+  stations?: string[];
 }
 
 export interface Placement {

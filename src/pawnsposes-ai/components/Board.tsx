@@ -31,6 +31,10 @@ export interface BoardProps {
   bounce?: { from: Square; to: Square; n: number } | null;
   className?: string;
   ariaLabel?: string;
+  /** Pieces on these squares hop, to draw the eye. */
+  hop?: Square[];
+  /** Arrows stay on the board when it is tapped (they are for teaching, not for drawing over). */
+  keepArrows?: boolean;
 }
 
 interface Piece {
@@ -111,6 +115,8 @@ export function Board({
   bounce,
   className,
   ariaLabel,
+  hop,
+  keepArrows,
 }: BoardProps) {
   const flip = orientation === 'b';
   const prevRef = useRef<Piece[]>([]);
@@ -228,6 +234,7 @@ export function Board({
       return;
     }
     // A left click or a touch removes the arrows.
+    if (keepArrows) return;
     setDrawn((d) => (d.length ? [] : d));
     setHidden(true);
   };
@@ -307,7 +314,7 @@ export function Board({
           return (
             <div
               key={p.id}
-              className={'ppb-pc' + (shaking === p.sq ? ' shake' : '') + (drag?.from === p.sq ? ' drag-src' : '')}
+              className={'ppb-pc' + (shaking === p.sq ? ' shake' : '') + (drag?.from === p.sq ? ' drag-src' : '') + (hop?.includes(p.sq) ? ' hop' : '')}
               style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}
             >
               <PawnsposesPiece piece={pieceCode(p.code)} fit />

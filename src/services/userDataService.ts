@@ -168,6 +168,20 @@ class UserDataService {
     }
   }
 
+  /** The browser copy is only a fallback: if the games do not fit, keep the reports without them. */
+  private cacheOpponentReports(userId: string, reports: ChessReport[]) {
+    const key = this.opponentReportsKey(userId);
+    try {
+      localStorage.setItem(key, JSON.stringify(reports));
+    } catch {
+      try {
+        localStorage.setItem(key, JSON.stringify(reports.map((report) => ({ ...report, rawGameData: [] }))));
+      } catch (error) {
+        console.warn('Could not cache opponent reports in this browser:', error);
+      }
+    }
+  }
+
   async loadOpponentReports(userId?: string): Promise<ChessReport[]> {
     if (!userId) return [];
 
@@ -178,7 +192,7 @@ class UserDataService {
 
       if (!snapshot.empty) {
         const reports = snapshot.docs.map((item) => reviveReport(item.data() as ChessReport));
-        localStorage.setItem(this.opponentReportsKey(userId), JSON.stringify(reports));
+        this.cacheOpponentReports(userId, reports);
         return reports;
       }
     } catch (error) {
@@ -194,7 +208,7 @@ class UserDataService {
   }
 
   async saveOpponentReports(userId: string, reports: ChessReport[]): Promise<void> {
-    localStorage.setItem(this.opponentReportsKey(userId), JSON.stringify(reports));
+    this.cacheOpponentReports(userId, reports);
 
     try {
       const existing = await getDocs(this.opponentReportsCollection(userId));
@@ -210,7 +224,8 @@ class UserDataService {
       for (let i = 0; i < reports.length; i += 400) {
         const batch = writeBatch(db);
         reports.slice(i, i + 400).forEach((report) => {
-          batch.set(doc(this.opponentReportsCollection(userId), report.id), toPlain(report), {
+          const stored = report.rawGameData?.length ? report : { ...report, rawGameData: undefined };
+          batch.set(doc(this.opponentReportsCollection(userId), report.id), toPlain(stored), {
             merge: true,
           });
         });

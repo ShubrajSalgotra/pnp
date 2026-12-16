@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, Award, Check, CheckCircle2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Check, CheckCircle2, X } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import './landing.css';
 
 const COACHING_EMAIL = 'Pawnsposes@gmail.com';
 
@@ -50,11 +52,18 @@ const countryCodes = [
   { code: '+57', name: '🇨🇴 +57' }
 ];
 
-const AGE_GROUPS = ['Under 8', '8–12', '13–17', 'Adult'];
+/* Step 1: three quick taps before we ask for any contact details. */
+const QUESTIONS = [
+  { field: 'forWho', label: 'Who is the class for?', options: ['My child', 'Me'] },
+  { field: 'ageGroup', label: "Player's age", options: ['Under 8', '8–12', '13–17', 'Adult'] },
+  { field: 'level', label: 'Chess level', options: ['Just starting', 'Knows the moves', 'Plays online', 'Plays tournaments'] }
+] as const;
 
 const emptyForm = {
+  forWho: '',
+  ageGroup: '',
+  level: '',
   name: '',
-  ageGroup: '8–12',
   chessPlatform: 'Chess.com',
   chessUsername: '',
   countryCode: '+1',
@@ -64,6 +73,9 @@ const emptyForm = {
 const fieldClass =
   'h-11 w-full rounded-xl border-gray-300 bg-white py-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-primary-600 sm:text-sm';
 
+const ctaClass =
+  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#e7ac20] text-base font-bold text-[#2a1d00] transition hover:bg-[#f0b52a] disabled:cursor-not-allowed disabled:opacity-50';
+
 interface DemoRequestModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -71,6 +83,17 @@ interface DemoRequestModalProps {
 
 export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpenChange }) => {
   const [contactForm, setContactForm] = useState(emptyForm);
+  const [step, setStep] = useState<1 | 2>(1);
+  const { currentUser } = useAuth();
+  const answered = QUESTIONS.every(({ field }) => contactForm[field]);
+
+  const goToDetails = () => {
+    // A signed-in student booking for themselves need not type their name again.
+    if (currentUser && contactForm.forWho === 'Me' && !contactForm.name) {
+      setContactForm((current) => ({ ...current, name: currentUser.displayName || '' }));
+    }
+    setStep(2);
+  };
   const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [contactError, setContactError] = useState('');
 
@@ -90,6 +113,10 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
 
   const handleContactSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (step === 1) {
+      if (answered) goToDetails();
+      return;
+    }
     setContactStatus('sending');
     setContactError('');
 
@@ -123,7 +150,9 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
           _template: 'table',
           _captcha: 'false',
           name: trimmedName,
+          classFor: contactForm.forWho,
           ageGroup: contactForm.ageGroup,
+          level: contactForm.level,
           chessAccount: trimmedUsername ? `${contactForm.chessPlatform}: ${trimmedUsername}` : 'Not given',
           whatsapp: fullWhatsappNumber
         })
@@ -136,6 +165,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
 
       setContactStatus('sent');
       setContactForm(emptyForm);
+      setStep(1);
     } catch (error) {
       console.error(error);
       setContactError('Please message us on WhatsApp if this continues.');
@@ -194,6 +224,43 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
               </div>
             ) : (
               <form onSubmit={handleContactSubmit} className="mt-3 sm:mt-4">
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="h-1.5 flex-1 rounded-full bg-primary-700" />
+                  <span className={`h-1.5 flex-1 rounded-full ${step === 2 ? 'bg-primary-700' : 'bg-gray-200'}`} />
+                  <span className="text-xs font-semibold text-gray-500">Step {step} of 2</span>
+                </div>
+                {step === 1 ? (
+                  <div className="space-y-4">
+                    {QUESTIONS.map(({ field, label, options }) => (
+                      <fieldset key={field}>
+                        <legend className="mb-2 text-sm font-semibold text-gray-900">{label}</legend>
+                        <div className={`grid gap-2 ${field === 'ageGroup' ? 'grid-cols-4' : 'grid-cols-2'}`}>
+                          {options.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              aria-pressed={contactForm[field] === option}
+                              onClick={() => setContactForm((current) => ({ ...current, [field]: option }))}
+                              className={`min-h-[2.75rem] rounded-full border px-1 text-sm font-semibold transition ${
+                                contactForm[field] === option
+                                  ? 'border-primary-800 bg-primary-800 text-white'
+                                  : 'border-gray-300 bg-white text-gray-800 hover:border-primary-700'
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                    {/* A separate key keeps the browser from submitting when this turns into the send button */}
+                    <button key="next" type="button" disabled={!answered} onClick={goToDetails} className={ctaClass}>
+                      Continue
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                <>
                 <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary-900">
                   <Award className="h-4 w-4 flex-shrink-0 text-gold-600" />
                   Trained a FIDE Master &amp; national medalists
@@ -209,24 +276,6 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
                     className={fieldClass}
                     placeholder="Player's name"
                   />
-
-                  <div className="grid grid-cols-4 gap-2" role="group" aria-label="Age group">
-                    {AGE_GROUPS.map((age) => (
-                      <button
-                        key={age}
-                        type="button"
-                        aria-pressed={contactForm.ageGroup === age}
-                        onClick={() => setContactForm((current) => ({ ...current, ageGroup: age }))}
-                        className={`h-11 rounded-full border text-sm font-semibold transition ${
-                          contactForm.ageGroup === age
-                            ? 'border-primary-800 bg-primary-800 text-white'
-                            : 'border-gray-300 bg-white text-gray-800 hover:border-primary-700'
-                        }`}
-                      >
-                        {age}
-                      </button>
-                    ))}
-                  </div>
 
                   <div>
                     <div className="flex">
@@ -280,11 +329,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={contactStatus === 'sending'}
-                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#e7ac20] text-base font-bold text-[#2a1d00] transition hover:bg-[#f0b52a] disabled:opacity-60"
-                >
+                <button key="send" type="submit" disabled={contactStatus === 'sending'} className={`mt-4 ${ctaClass}`}>
                   {contactStatus === 'sending' ? 'Sending...' : 'Book my free demo'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -297,6 +342,12 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
                     </p>
                   )}
                 </div>
+                <button type="button" onClick={() => setStep(1)} className="mx-auto mt-2 flex items-center gap-1 text-sm font-semibold text-gray-600 hover:text-gray-900">
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </button>
+                </>
+                )}
               </form>
             )}
           </div>

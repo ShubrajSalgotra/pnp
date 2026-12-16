@@ -198,23 +198,9 @@ const PracticePage: React.FC = () => {
     </div>
   );
 
-  if (tab === 'rating') {
-    return (
-      <div className="mx-auto w-full max-w-[1600px]">
-        <RatingPractice switcher={switcher} />
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
-          Fix the mistakes from your games
-        </h1>
-        <div className="w-full max-w-sm">{switcher}</div>
-      </div>
-      <PuzzlesPage direct />
+    <div className="mx-auto w-full max-w-[1600px]">
+      {tab === 'rating' ? <RatingPractice switcher={switcher} /> : <PuzzlesPage direct topSlot={switcher} />}
     </div>
   );
 };

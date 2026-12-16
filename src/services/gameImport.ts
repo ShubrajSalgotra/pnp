@@ -3,6 +3,11 @@ import { ChessGame, ImportGameRequest, ImportGameResponse, GameImportError } fro
 const LICHESS_API_BASE = 'https://lichess.org/api';
 const CHESS_COM_API_BASE = 'https://api.chess.com/pub';
 
+type GameFilter = { playedAs?: 'white' | 'black'; usefulOnly?: boolean };
+
+/** A game that reached move 5 is long enough to show how someone plays. */
+const reachedMoveFive = (pgn = '') => /\s5\.\s/.test(pgn);
+
 class GameImportService {
   private parseTime(timeControl: string): string {
     // Convert time control to readable format
@@ -113,7 +118,8 @@ class GameImportService {
     rated?: boolean,
     allGames = false,
     onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void,
-    sinceMs?: number
+    sinceMs?: number,
+    filter: GameFilter = {}
   ): Promise<ChessGame[]> {
     const allFetched: ChessGame[] = [];
     const seenIds = new Set<string>();
@@ -137,6 +143,10 @@ class GameImportService {
         url += `&rated=${rated}`;
       }
       
+      if (filter.playedAs) {
+        url += `&color=${filter.playedAs}`;
+      }
+
       if (sinceMs) {
         url += `&since=${sinceMs}`;
       }
@@ -178,8 +188,12 @@ class GameImportService {
       for (const game of parsedGames) {
         if (seenIds.has(game.id)) continue;
         seenIds.add(game.id);
-        allFetched.push(game);
         added += 1;
+        if (filter.usefulOnly) {
+          const variant = this.parsePgnHeaders(game.pgn || '').Variant;
+          if ((variant && variant !== 'Standard') || !reachedMoveFive(game.pgn)) continue;
+        }
+        allFetched.push(game);
       }
       onProgress?.(allFetched.length);
       
@@ -264,7 +278,8 @@ class GameImportService {
     rated?: boolean,
     allGames = false,
     onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void,
-    sinceMs?: number
+    sinceMs?: number,
+    filter: GameFilter = {}
   ): Promise<ChessGame[]> {
     // Get user's current games archive
     const archiveResponse = await fetch(`${CHESS_COM_API_BASE}/player/${username}/games/archives`);
@@ -331,6 +346,18 @@ class GameImportService {
           );
         }
         
+        const { playedAs, usefulOnly } = filter;
+        if (playedAs) {
+          filteredGames = filteredGames.filter(
+            (game: any) => game[playedAs]?.username?.toLowerCase() === username.trim().toLowerCase()
+          );
+        }
+        if (usefulOnly) {
+          filteredGames = filteredGames.filter(
+            (game: any) => (game.rules ?? 'chess') === 'chess' && reachedMoveFive(game.pgn)
+          );
+        }
+
         fetchedGames.push(
           ...filteredGames.sort((a: any, b: any) => b.end_time - a.end_time)
         );
@@ -409,7 +436,8 @@ class GameImportService {
 
   async importGames(request: ImportGameRequest): Promise<ImportGameResponse> {
     try {
-      const { platform, username, count = 20, rated, allGames = false, onProgress, sinceMonths } = request;
+      const { platform, username, count = 20, rated, allGames = false, onProgress, sinceMonths, playedAs, usefulOnly } = request;
+      const filter: GameFilter = { playedAs, usefulOnly };
       const sinceMs = sinceMonths
         ? (() => {
             const d = new Date();
@@ -419,8 +447,8 @@ class GameImportService {
         : undefined;
       
       // Validate count (full-history imports skip the capped limit)
-      if (!allGames && count > 500) {
-        throw new GameImportError('Maximum 500 games can be imported at once', 'INVALID_REQUEST');
+      if (!allGames && count > 1000) {
+        throw new GameImportError('Maximum 1000 games can be imported at once', 'INVALID_REQUEST');
       }
       
       console.log(
@@ -437,8 +465,8 @@ class GameImportService {
         : Math.max(30000, count * 100);
       
       const importPromise = platform === 'lichess' 
-        ? this.fetchLichessGames(username, count, rated, allGames, onProgress, sinceMs)
-        : this.fetchChessComGames(username, count, rated, allGames, onProgress, sinceMs);
+        ? this.fetchLichessGames(username, count, rated, allGames, onProgress, sinceMs, filter)
+        : this.fetchChessComGames(username, count, rated, allGames, onProgress, sinceMs, filter);
       
       const timeoutPromise = new Promise<never>((_, reject) => {
         setTimeout(() => {

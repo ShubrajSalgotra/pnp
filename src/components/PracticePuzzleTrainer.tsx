@@ -115,6 +115,9 @@ const formatScore = (evaluation: number) =>
     ? `M${Math.max(1, Math.round((100000 - Math.abs(evaluation)) / 100))}`
     : `${evaluation > 0 ? '+' : ''}${(evaluation / 100).toFixed(1)}`;
 
+/** Arrow and score colours of the engine lines, best first. */
+const LINE_COLORS = ['#15803d', '#2563eb', '#d97706'];
+
 const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
   puzzle,
   puzzleNumber: _puzzleNumber,
@@ -917,9 +920,16 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
       arrows.push({ startSquare: hintFromSquare, endSquare: hintToSquare, color: '#34d399' });
     }
     // In analysis, the engine's best move is always drawn.
-    const best = engineCandidates[0];
-    if (isAnalysisMode && best && engineRootFen === game.fen()) {
-      arrows.push({ startSquare: best.moveUci.slice(0, 2), endSquare: best.moveUci.slice(2, 4), color: 'rgba(34, 197, 94, 0.85)' });
+    if (isAnalysisMode && engineRootFen === game.fen()) {
+      // One arrow per engine line, strongest first; drawn weakest first so the best stays on top.
+      const drawn = new Set(arrows.map((arrow) => (Array.isArray(arrow) ? '' : arrow.startSquare + arrow.endSquare)));
+      for (let index = Math.min(engineCandidates.length, LINE_COLORS.length) - 1; index >= 0; index -= 1) {
+        const startSquare = engineCandidates[index].moveUci.slice(0, 2);
+        const endSquare = engineCandidates[index].moveUci.slice(2, 4);
+        if (drawn.has(startSquare + endSquare)) continue;
+        drawn.add(startSquare + endSquare);
+        arrows.push({ startSquare, endSquare, color: LINE_COLORS[index] });
+      }
     }
     return arrows;
   }, [engineCandidates, engineRootFen, game, hintFromSquare, hintStage, hintToSquare, isAnalysisMode]);
@@ -1153,18 +1163,18 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
         {/* Left: the board */}
         <div className="flex flex-col items-center">
           <div className="flex w-full items-stretch justify-center gap-3">
-            {isAnalysisMode && (
-              <div className="hidden w-5 shrink-0 self-stretch lg:block" aria-hidden="true" title="Who is better">
-                <div className="relative h-full overflow-hidden rounded-md bg-slate-900 ring-1 ring-black/10">
-                  <div
-                    className="absolute inset-x-0 bottom-0 bg-amber-50 transition-all duration-500"
-                    style={{ height: `${whiteShare}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
             <div className="relative w-full lg:w-[min(1180px,calc(100vh-3rem))]" ref={boardWrapRef}>
+              {/* The "who is better" line hangs outside the board, so the board never moves when it appears. */}
+              {isAnalysisMode && (
+                <div className="absolute inset-y-0 right-full mr-2 hidden w-4 lg:block" aria-hidden="true" title="Who is better">
+                  <div className="relative h-full overflow-hidden rounded-md bg-slate-900 ring-1 ring-black/10">
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-amber-50 transition-all duration-500"
+                      style={{ height: `${whiteShare}%` }}
+                    />
+                  </div>
+                </div>
+              )}
               <ChessboardView
                 fen={preview ? preview.fen : game.fen()}
                 boardOrientation={boardOrientation}
@@ -1406,7 +1416,10 @@ const PracticePuzzleTrainer: React.FC<PracticePuzzleTrainerProps> = ({
                       const startNumber = Number(root[5]) || 1;
                       return (
                         <li key={`${candidate.moveUci}-${lineIndex}`} className="flex items-center gap-2">
-                          <span className="w-12 shrink-0 rounded-lg bg-slate-900 py-1.5 text-center font-mono text-xs font-extrabold tabular-nums text-white dark:bg-white dark:text-slate-900">
+                          <span
+                            className="w-12 shrink-0 rounded-lg py-1.5 text-center font-mono text-xs font-extrabold tabular-nums text-white"
+                            style={{ backgroundColor: LINE_COLORS[lineIndex] ?? '#0f172a' }}
+                          >
                             {formatScore(candidate.evaluation)}
                           </span>
                           <div className="bt-line flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-white/5">
