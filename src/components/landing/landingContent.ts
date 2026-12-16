@@ -118,6 +118,6 @@ export const FAQS = [
   },
   {
     question: 'Can I try the platform for free?',
-    answer: 'Yes. The Free plan includes 5 game analyses per month, basic puzzle generation and simple progress tracking.'
+    answer: 'Yes. Lessons and practice puzzles are free to start, even without an account.'
   }
 ];

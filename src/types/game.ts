@@ -44,6 +44,10 @@ export interface ImportGameRequest {
   allGames?: boolean;
   /** Only games from the last N months (used with `allGames`). */
   sinceMonths?: number;
+  /** Only games where the user had this colour. */
+  playedAs?: 'white' | 'black';
+  /** Skip variants and games that ended within the first few moves. */
+  usefulOnly?: boolean;
   /** Reports the number of games fetched so far during full-history imports. */
   onProgress?: (gamesFetched: number, completedPages?: number, totalPages?: number) => void;
   rated?: boolean;

@@ -1,25 +1,24 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, Check, ChevronLeft, ChevronRight, Pause, Play, Plus } from 'lucide-react';
 import { AchievementCard, PhotoJourney } from '../components/landing/PhotoJourney';
-import { DemoRequestModal } from '../components/landing/DemoRequestModal';
+import { useBooking } from '../components/booking/BookingContext';
 import { LandingFooter } from '../components/landing/LandingFooter';
-import { Reveal, TiltCard } from '../components/landing/Motion';
+import { Reveal } from '../components/landing/Motion';
 import { TeachVideos } from '../components/landing/TeachVideos';
+import { StartLearning } from '../components/landing/StartLearning';
 import { StudentArea } from '../components/landing/StudentArea';
 import { WhatWeDo } from '../components/landing/WhatWeDo';
 import { scrollToSection } from '../components/landing/scrollToSection';
 import {
   ACHIEVEMENTS,
   FAQS,
-  PRICING_PLANS,
   SITE_CONTACT,
   STEPS
 } from '../components/landing/landingContent';
 import '../components/landing/landing.css';
 import '../components/landing/showcase.css';
 
-const DEMO_HASH = '#book-demo';
 const SLIDE_MS = 3800;
 
 const sectionClass = 'mx-auto max-w-7xl px-5 sm:px-8';
@@ -58,9 +57,6 @@ const useStoryStep = () => {
 };
 
 const LandingPage: React.FC = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [isDemoOpen, setIsDemoOpen] = useState(false);
   const { storyRef, activeStep } = useStoryStep();
   const heroSlotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -76,19 +72,7 @@ const LandingPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [photo, playing]);
 
-  const openDemo = useCallback(() => setIsDemoOpen(true), []);
-
-  // The navbar (and any shared link) opens the form through /#book-demo.
-  useEffect(() => {
-    if (location.hash === DEMO_HASH) setIsDemoOpen(true);
-  }, [location.hash, location.key]);
-
-  const handleDemoOpenChange = (open: boolean) => {
-    setIsDemoOpen(open);
-    if (!open && location.hash === DEMO_HASH) {
-      navigate({ pathname: '/', search: location.search }, { replace: true, preventScrollReset: true });
-    }
-  };
+  const openDemo = useBooking();
 
   return (
     <div className="landing-root landing-font min-h-screen text-gray-950">
@@ -128,7 +112,7 @@ const LandingPage: React.FC = () => {
           <a
             href="#how-it-works"
             onClick={(event) => scrollToSection(event, 'how-it-works')}
-            className="mt-8 hidden w-fit items-center gap-2 text-base font-semibold text-gray-500 transition hover:text-gray-900 lg:inline-flex"
+            className="mt-8 hidden w-fit items-center gap-2 text-xl font-bold text-gray-600 transition hover:text-gray-900 lg:inline-flex"
           >
             See how we teach
             <ArrowDown className="h-4 w-4 motion-safe:animate-bounce" />
@@ -156,7 +140,7 @@ const LandingPage: React.FC = () => {
                     index === activeStep ? 'is-active' : index < activeStep ? 'is-past' : ''
                   }`}
                 >
-                  <p className={eyebrowClass}>How we teach · Step {index + 1} of {STEPS.length}</p>
+                  <p className="text-base font-extrabold uppercase tracking-[0.14em] text-gold-700 sm:text-2xl">How we teach · Step {index + 1} of {STEPS.length}</p>
                   <h2 className="mt-3 text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[clamp(2.5rem,min(4.2vw,8vh),4.5rem)]">
                     {step.title}
                   </h2>
@@ -205,6 +189,8 @@ const LandingPage: React.FC = () => {
         </div>
       </section>
 
+      <StartLearning />
+
       <section className="border-t border-black/[0.07] bg-white py-20 sm:py-24">
         <div className={sectionClass}>
           <Reveal>
@@ -222,43 +208,6 @@ const LandingPage: React.FC = () => {
             <h2 className={headingClass}>What you get after you log in.</h2>
           </Reveal>
           <StudentArea />
-        </div>
-      </section>
-
-      <section id="plans" className="scroll-mt-10 border-t border-black/[0.07] bg-white py-20 sm:py-24">
-        <div className={sectionClass}>
-          <Reveal>
-            <p className={eyebrowClass}>Plans</p>
-            <h2 className={headingClass}>Choose the right training pace.</h2>
-            <p className="mt-4 max-w-xl text-base leading-7 text-gray-600 sm:text-lg">
-              Start with free analysis, then move into deeper coaching and progress tracking when ready.
-            </p>
-          </Reveal>
-          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {PRICING_PLANS.map((plan, index) => (
-              <Reveal key={plan.name} delay={index * 90}>
-                <TiltCard
-                  className={`h-full rounded-2xl border p-7 ${plan.popular ? 'border-primary-700 bg-white ring-1 ring-primary-700' : 'border-black/[0.08] bg-[#fafaf7]'}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-bold">{plan.name}</h3>
-                    {plan.popular && (
-                      <span className="rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-800">Popular</span>
-                    )}
-                  </div>
-                  <p className="mt-4 text-4xl font-extrabold tracking-tight">{plan.price}</p>
-                  <ul className="mt-6 space-y-3">
-                    {plan.features.map((feature) => (
-                      <li key={feature} className="flex gap-2.5 text-base text-gray-700">
-                        <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-600" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </TiltCard>
-              </Reveal>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -313,7 +262,6 @@ const LandingPage: React.FC = () => {
         gridRef={gridRef}
       />
       <LandingFooter onBookDemo={openDemo} />
-      <DemoRequestModal open={isDemoOpen} onOpenChange={handleDemoOpenChange} />
     </div>
   );
 };

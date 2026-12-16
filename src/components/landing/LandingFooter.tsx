@@ -7,7 +7,6 @@ import { scrollToSection } from './scrollToSection';
 const sectionLinks = [
   { label: 'How we teach', id: 'how-it-works' },
   { label: 'Students', id: 'students' },
-  { label: 'Plans', id: 'plans' },
   { label: 'FAQ', id: 'faq' }
 ];
 

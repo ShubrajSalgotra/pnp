@@ -72,23 +72,13 @@ export function buildOpponentOpeningBook(
     try {
       if (game.pgn) {
         chess.loadPgn(game.pgn);
-        const history = chess.history({ verbose: true });
-        chess.reset();
 
-        for (const move of history) {
-          const key = positionKeyFromFen(chess.fen());
-          const played = chess.move({
-            from: move.from,
-            to: move.to,
-            promotion: move.promotion,
-          });
-          if (!played) break;
-
-          if (played.color === opponentColor) {
-            if (recordOpponentMove(counts, indexedSamples, key, played.san)) {
-              movesIndexed += 1;
-              indexedThisGame = true;
-            }
+        // Each history entry already carries the position before it, so no replay is needed.
+        for (const move of chess.history({ verbose: true })) {
+          if (move.color !== opponentColor) continue;
+          if (recordOpponentMove(counts, indexedSamples, positionKeyFromFen(move.before), move.san)) {
+            movesIndexed += 1;
+            indexedThisGame = true;
           }
         }
         if (indexedThisGame) gamesUsed += 1;

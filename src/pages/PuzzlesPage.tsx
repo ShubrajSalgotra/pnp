@@ -13,7 +13,7 @@ import { profileAnalysisService } from '../services/profileAnalysisService';
 import { userDataService } from '../services/userDataService';
 
 /** `direct`: only the trainer, opened on the "fix my weaknesses" set (used as a Practice tab). */
-const PuzzlesPage: React.FC<{ direct?: boolean }> = ({ direct = false }) => {
+const PuzzlesPage: React.FC<{ direct?: boolean; topSlot?: React.ReactNode }> = ({ direct = false, topSlot }) => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const [gameAnalyses, setGameAnalyses] = useState<GameAnalysis[]>([]);
@@ -77,6 +77,7 @@ const PuzzlesPage: React.FC<{ direct?: boolean }> = ({ direct = false }) => {
         games={profileGames}
         rated={profileRated}
         initialCategory="fix-weakness"
+        topSlot={topSlot}
       />
     );
   }

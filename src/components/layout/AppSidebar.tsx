@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ChevronUp,
   Crown,
+  CalendarPlus,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -14,6 +15,7 @@ import {
   Target,
   User
 } from 'lucide-react';
+import { useBooking } from '../booking/BookingContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DefaultAvatar } from '../DefaultAvatar';
 
@@ -115,6 +117,7 @@ function ProfileMenu({ compact = false, collapsed = false }: { compact?: boolean
 
 export const AppSidebar: React.FC = () => {
   const { pathname } = useLocation();
+  const openBooking = useBooking();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem('pnp_sidebar_collapsed') === 'true';
@@ -185,6 +188,17 @@ export const AppSidebar: React.FC = () => {
           })}
         </nav>
 
+        <button
+          type="button"
+          onClick={openBooking}
+          title="Book a free class"
+          aria-label="Book a free class"
+          className="mb-3 flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#e7ac20] py-2.5 text-sm font-bold text-[#2a1d00] transition hover:bg-[#f0b52a]"
+        >
+          <CalendarPlus className="h-5 w-5" />
+          {!collapsed && 'Book free class'}
+        </button>
+
         <div className="border-t border-slate-100 pt-3 dark:border-white/10">
           <ProfileMenu collapsed={collapsed} />
         </div>
@@ -196,7 +210,12 @@ export const AppSidebar: React.FC = () => {
           <img src="/pnp_logo.webp" alt="" className="h-8 w-8 rounded-full object-cover" />
           <span className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>
         </Link>
-        <ProfileMenu compact />
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={openBooking} className="rounded-full bg-[#e7ac20] px-3 py-1.5 text-xs font-bold text-[#2a1d00]">
+            Free class
+          </button>
+          <ProfileMenu compact />
+        </div>
       </header>
       <nav
         aria-label="Main navigation"

@@ -11,6 +11,12 @@ import { Practice } from './Practice';
 import { Checkpoint } from './Checkpoint';
 import { useTopic } from '../../lib/topic';
 import { ReaderBar } from '../../components/ReaderBar';
+import { PlayWorld } from '../../../learn-play/PlayWorld';
+import { WorldNotes } from '../../../learn-play/WorldNotes';
+import { WorldCheck } from '../../../learn-play/WorldCheck';
+import { TOPICS } from '../../../learn-play/topics';
+import { PlayProvider } from '../../../learn-play/context';
+import { usePlayTopic } from '../../../learn-play/usePlayTopic';
 
 const STEPS: [Step, string, string][] = [
   ['lesson', 'Lesson', 'book'],
@@ -20,7 +26,31 @@ const STEPS: [Step, string, string][] = [
   ['check', 'Checkpoint', 'target'],
 ];
 
-export function stepDone(m: Module, p: ModuleProgress): Record<Step, boolean> {
+/** Topics taught as games: stations to play, then notes and a checkpoint. */
+/** Levels 2 to 4: the same game, built from the topic's own content. */
+const isGrown = (id: string) => Number(id[1]) >= 2;
+const isPlay = (id: string) => id in TOPICS || isGrown(id);
+const PLAY_STEPS: [Step, string, string][] = [
+  ['lesson', 'Play', 'play'],
+  ['notes', 'Notes', 'notes'],
+  ['check', 'Checkpoint', 'target'],
+];
+
+/** Play, then the notes to read, then the checkpoint. */
+const GROWN_STEPS: [Step, string, string][] = [
+  ['lesson', 'Play', 'play'],
+  ['notes', 'Notes', 'notes'],
+  ['check', 'Checkpoint', 'target'],
+];
+
+export function stepDone(m: Module, p: ModuleProgress): Partial<Record<Step, boolean>> {
+  if (isGrown(m.id)) {
+    // One station for the ideas, then a round for every six puzzles (see build-play.js).
+    return { lesson: (p.stations || []).length >= m.parts, notes: !!p.notes, check: !!p.pass };
+  }
+  if (isPlay(m.id)) {
+    return { lesson: (p.stations || []).length >= TOPICS[m.id].stations.length, notes: !!p.notes, check: !!p.pass };
+  }
   return {
     lesson: (p.read || []).length >= m.parts,
     examples: !!p.examples,
@@ -40,6 +70,12 @@ export function ModuleView() {
   const p = mod(m.id);
   const done = stepDone(m, p);
   const { topic, failed, retry } = useTopic(m.id);
+  const play = isPlay(m.id);
+  const grown = isGrown(m.id);
+  const { play: grownTopic, failed: grownFailed, retry: grownRetry } = usePlayTopic(m.id, grown);
+  const playTopic = grown ? grownTopic : TOPICS[m.id];
+  // An old link to a tab this topic no longer has opens the stations.
+  const step: Step = play && (nav.step === 'examples' || nav.step === 'practice') ? 'lesson' : nav.step;
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,8 +100,8 @@ export function ModuleView() {
         </button>
         <h1 title={`Topic ${k + 1} of ${L.mods.length}`}>{m.t}</h1>
         <div className="pp-tabs pp-msteps" role="tablist" aria-label="Topic steps">
-          {STEPS.map(([id, lab, icn]) => (
-            <button key={id} type="button" role="tab" aria-selected={nav.step === id} onClick={() => nav.go({ step: id })}>
+          {(grown ? GROWN_STEPS : play ? PLAY_STEPS : STEPS).map(([id, lab, icn]) => (
+            <button key={id} type="button" role="tab" aria-selected={step === id} onClick={() => nav.go({ step: id })}>
               {done[id] ? (
                 <span className="okdot">
                   <Icon name="check" />
@@ -77,10 +113,27 @@ export function ModuleView() {
             </button>
           ))}
         </div>
-        {topic && <ReaderBar key={`reader-${m.id}-${nav.step}`} target={panel} />}
+        {topic && !play && <ReaderBar key={`reader-${m.id}-${nav.step}`} target={panel} />}
       </header>
       <div className="pp-panel" key={m.id + nav.step} ref={panel}>
-        {!topic ? (
+        {play ? (
+          playTopic ? (
+            <PlayProvider topic={playTopic}>
+              {step === 'lesson' && <PlayWorld moduleId={m.id} />}
+              {step === 'notes' && <WorldNotes moduleId={m.id} />}
+              {step === 'check' && <WorldCheck moduleId={m.id} />}
+            </PlayProvider>
+          ) : (
+            <div className="pp-card pp-pad">
+              <p role="status">{grownFailed ? "This topic couldn't be loaded. Check your connection." : 'Loading the topic…'}</p>
+              {grownFailed && (
+                <button type="button" className="pp-btn gold" onClick={grownRetry}>
+                  Try again
+                </button>
+              )}
+            </div>
+          )
+        ) : !topic ? (
           <div className="pp-card pp-pad">
             <p role="status">{failed ? "This topic couldn't be loaded. Check your connection." : 'Loading the topic…'}</p>
             {failed && (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useBooking } from './booking/BookingContext';
 import { useAuth } from '../contexts/AuthContext';
 import {
   BookOpen,
@@ -18,6 +19,7 @@ const Navbar: React.FC = () => {
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const openBooking = useBooking();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const isLandingPage = location.pathname === '/' && !currentUser;
@@ -102,12 +104,13 @@ const Navbar: React.FC = () => {
 
             <div className="flex shrink-0 items-center justify-end gap-2">
               {!currentUser && (
-                <Link
-                  to="/#book-demo"
+                <button
+                  type="button"
+                  onClick={openBooking}
                   className="inline-flex items-center rounded-full bg-primary-800 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-primary-900 sm:hidden"
                 >
                   Book Free Demo
-                </Link>
+                </button>
               )}
               {currentUser ? (
                 <div className="relative hidden sm:block">
@@ -213,12 +216,13 @@ const Navbar: React.FC = () => {
                     Login
                   </Link>
                   {isLandingPage && (
-                    <Link
-                      to="/#book-demo"
+                    <button
+                      type="button"
+                      onClick={openBooking}
                       className="inline-flex items-center rounded-full bg-primary-800 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-primary-900"
                     >
                       Book Free Demo
-                    </Link>
+                    </button>
                   )}
                 </div>
               )}

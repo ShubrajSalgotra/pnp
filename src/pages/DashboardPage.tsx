@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BookClassBanner } from '../components/booking/BookClassBanner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/Button';
@@ -667,6 +668,8 @@ const DashboardPage: React.FC = () => {
           </div>
         ))}
       </section>
+
+      <BookClassBanner />
 
       {/* Where to go next, as pictures */}
       <section aria-label="Keep going">

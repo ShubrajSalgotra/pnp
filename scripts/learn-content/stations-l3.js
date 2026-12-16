@@ -1,0 +1,105 @@
+/**
+ * Level 3 stations. Same steps as stations.js, written shorter:
+ *   station(watchLine, ...steps); Q = question with the right option first (build-play.js mixes the order);
+ *   S = the student plays the first move of practice puzzle n.
+ */
+const station = (say, ...steps) => [{ see: 'lesson', say }, ...steps];
+const Q = (say, options, why) => ({ quiz: true, say, options, answer: 0, why });
+const S = (solve, say, after, more) => ({ solve, say, after, ...more });
+
+module.exports = {
+  l3m1: {
+    0: station('In a quiet position, strong players do not hurry. Watch White improve one piece at a time.',
+      Q('What do you do when there are no tactics?', ['Improve your worst piece and limit the opponent', 'Attack at once with the queen', 'Move the same pawn again and again'], 'With no forcing moves, small improvements add up and the opponent runs out of good squares.'),
+      S(1, 'Put the knight on a square no pawn can attack.', 'The knight on e6 hits c7, d8, f8 and g7, and no pawn can chase it.'),
+      S(6, 'Bring a heavy piece to the c-file.', 'The rooks and queen will line up on the c-file.')),
+    1: station('Prophylaxis means you stop the opponent’s idea before it happens. Watch how a small move does it.',
+      Q('What is prophylaxis?', ['Stopping the opponent’s plan before it starts', 'Trading all the pieces', 'Attacking the king at once'], 'Ask what your opponent wants to do, and then take it away.'),
+      Q('Which question do you ask before your own plan?', ['What does my opponent want to do?', 'Which piece looks nice?', 'How fast can I castle long?'], 'The opponent’s best idea tells you what has to be stopped.'),
+      S(2, 'Black wants a bishop on g4. Take that square away with a pawn.', 'The bishop can no longer pin the knight that guards e5.'),
+      S(5, 'Stop Black’s e5 break with a pawn.', 'Black’s break is gone, and White can prepare e5.')),
+    2: station('One weakness can often be defended. Two weaknesses, far apart, are too many.',
+      Q('Why do you make a second weakness?', ['The defender cannot guard both sides at once', 'To get more material at once', 'To trade queens'], 'The defence is stretched from one side to the other, and it breaks somewhere.'),
+      S(8, 'Open a second front on the h-file.', 'The rook takes the h-file, a second place Black has to defend.'),
+      S(10, 'A pawn is loose on the queenside. Win it.', 'No black piece can take back, so White is a pawn up.')),
+    3: station('Space means more squares for your pieces. Watch White take it with the f-pawn.',
+      Q('You have more space. What helps you?', ['Keep pieces on, so the opponent stays cramped', 'Trade every piece as fast as you can', 'Pull your pawns back'], 'The side with less room has trouble moving pieces around. Trades help that side.'),
+      S(12, 'Gain space and lock in the black bishop.', 'The pawn on f5 takes e6 and g6 from Black’s pieces.'),
+      S(4, 'Black to move. Push a pawn that drives the c3 knight back.', 'The knight must go back to b1, where it blocks White’s own pieces.')),
+    4: station('Find your worst piece and give it a better job. Here even the king can be that piece.',
+      Q('Which piece should you improve first?', ['The one that does the least', 'The one that moved last', 'Always the queen'], 'Your worst piece is where one quiet move changes the most.'),
+      S(11, 'Black has no checks. Walk the king forward.', 'The king heads for h6 to support a mate on g7.'),
+      S(9, 'Offer to trade Black’s best defender.', 'The bishop on g7 is the only guard of the dark squares.'))
+  },
+  l3m2: {
+    0: station('To judge a sharp position, look past the material: king safety, active pieces and weak squares.',
+      Q('What do you compare in a complex position?', ['King safety, piece activity, pawns and material', 'Only the number of points', 'Only who moved first'], 'Points are one part. An exposed king or a sleeping rook can matter more.'),
+      S(5, 'Something is not defended. Take it.', 'The bishop had no defender, and the knight still attacks the king.'),
+      S(6, 'Find a square where the knight attacks three targets.', 'The knight on e6 hits c7, d8 and g7.')),
+    1: station('The initiative means you make the threats and your opponent only answers. Watch White keep it.',
+      Q('What keeps the initiative?', ['A new threat with each move', 'A quiet retreat', 'Waiting for a mistake'], 'As long as each move makes a threat, the other side has no time for its own plan.'),
+      S(1, 'A queen sacrifice with check. Start the mate.', 'The knight is pulled away, and the rook mates on d8.'),
+      S(2, 'Bring the last rook to attack the pinned rook.', 'The pinned rook is attacked twice.')),
+    2: station('Steinitz showed the initiative in the centre. A pawn push opens lines against a king that has not castled.',
+      Q('When is opening the centre strongest?', ['When the enemy king is still in the middle', 'When the enemy king is safely castled', 'When your own king is in the middle'], 'Open lines lead straight to a king that stayed in the centre.'),
+      S(7, 'Check with the knight to pull a defender away.', 'The king steps back, and the e7 knight loses its guard.'),
+      S(12, 'Take with the knight and uncover a check.', 'The bishop on b3 gives check while the knight wins a piece.')),
+    3: station('A sacrifice is good when you get something back: time, open lines or a weak king.',
+      Q('What can pay for a sacrificed pawn or piece?', ['Activity, time and attack on the king', 'Nothing, material is everything', 'A nicer looking pawn chain'], 'This is called compensation. Your pieces do more than the extra material does.'),
+      S(14, 'Black to move. Offer a rook to pull the queen away.', 'The queen leaves its post, and the bishop strikes on e4.'),
+      S(4, 'Black to move. Push the pawn and attack the rook.', 'The rook must run, and Black’s queen and pawn break through.')),
+    4: station('In unbalanced positions the two sides have different things. Count what each piece is really doing.',
+      Q('Queen against several pieces: what decides?', ['How well the pieces work together and how safe the kings are', 'The queen always wins', 'The pieces always win'], 'Loose pieces lose to a queen. Pieces that guard each other can beat one.'),
+      S(11, 'A knight check removes the pawn that holds the king together.', 'The g6 pawn is pulled away, and White’s pawn runs.'),
+      S(10, 'Black to move. Check first to remove the rook from its post.', 'The rook leaves the queen unguarded.'))
+  },
+  l3m3: {
+    0: station('Two rook endings decide many games. Watch White build a bridge and promote.',
+      Q('Where is a rook strongest against a passed pawn?', ['Behind the pawn or cutting the king off', 'In the corner next to its own king', 'In front of its own pawn for ever'], 'An active rook keeps the king away and keeps watching the pawn.'),
+      S(1, 'Black to move. Attack the a-pawn from the side.', 'White’s rook must stay, and the checks and side attack hold.'),
+      S(12, 'White to move. Push the pawn and face the checks.', 'The pawn advances, and White must be ready to promote to a rook.')),
+    1: station('In rook endings activity matters more than a pawn. Watch the white king walk in.',
+      Q('What matters most in a rook ending?', ['An active king and rook', 'Keeping every pawn', 'Hiding the king'], 'An active side can give up a pawn and still win.'),
+      S(4, 'The rook is taking pawns. Move your king forward instead.', 'The king heads for g5 and f6, and mating threats appear.'),
+      S(8, 'Use the king to protect the d4 pawn and attack d5.', 'The king is as strong as a piece here.')),
+    2: station('Knight endings are a lot like pawn endings. The king must be active.',
+      Q('Knight endings behave most like which ending?', ['Pawn endings', 'Queen endings', 'Opposite-coloured bishop endings'], 'An extra pawn and an active king count for a great deal.'),
+      S(2, 'Get your knight in front of the pawn.', 'The knight goes to the corner and the pawn is stopped.'),
+      S(7, 'Cover the queening square with the knight.', 'The knight covers h1, and the black king cannot win it.')),
+    3: station('A bishop controls one colour only. That decides which corner and which pawn it can handle.',
+      Q('Rook pawn and a bishop that cannot reach the queening square. What happens if the defending king gets to the corner?', ['It is a draw', 'The bishop side wins', 'The defender loses'], 'This is the wrong bishop. It can never drive the king out of the corner.'),
+      S(3, 'The king is in the bishop’s corner. Move the rook and keep the bishop working.', 'In this corner the bishop cannot save the king.'),
+      S(9, 'Black to move. Walk to the safe corner, on the colour the bishop cannot reach.', 'The king heads for a dark corner where the defence holds.')),
+    4: station('Bishops on opposite colours often draw, even a pawn down, because neither can fight the other.',
+      Q('Why are opposite-coloured bishop endings so drawish?', ['The defender owns the squares the attacking bishop can never reach', 'Bishops cannot take pawns', 'The kings cannot move'], 'A blockade on the other colour cannot be broken by the bishop.'),
+      Q('What is a fortress?', ['A set-up the stronger side cannot break through', 'A castled king in the opening', 'Two rooks on one file'], 'The defender does not need to win anything, only to keep the door shut.'),
+      S(11, 'One king move chases two goals at once. Find it.', 'The diagonal walk catches the pawn and helps your own.')),
+    5: station('Zugzwang means every move makes things worse, but you must move.',
+      Q('What is zugzwang?', ['Having to move when every move hurts', 'A check that cannot be stopped', 'A draw by repetition'], 'Passing is not allowed, so the duty to move can lose the game.'),
+      S(6, 'Black to move. Take the opposition at once.', 'White’s king cannot get in front of the pawn.'),
+      S(10, 'The pawns are locked. Start walking the king round.', 'Black’s king is tied to the passed pawn and cannot follow for ever.'),
+      S(5, 'Three pawns against three. Break through.', 'One of the pawns gets through to the last rank.'))
+  },
+  l3m4: {
+    0: station('A repertoire is a set of plans you understand, not a list of moves to memorise.',
+      Q('What should you know about your opening?', ['The plans and where the pieces belong', 'Only the first ten moves by heart', 'Nothing, just play quickly'], 'When the opponent leaves your list, only the plan still helps.'),
+      S(10, 'Put your bishop on the long diagonal.', 'The bishop on g2 presses d5 and b7.'),
+      S(9, 'Develop your last knight to the centre.', 'White develops first and keeps the black king in the middle.')),
+    1: station('Databases show what people played. Engines check moves. Watch a common line from a database.',
+      Q('What should you do before you ask the engine?', ['Think about the position yourself', 'Copy its first line', 'Skip the middlegame'], 'You learn from the gap between your idea and the engine’s answer.'),
+      Q('What does a database tell you?', ['What has been played and how it scored', 'What is always the best move', 'How your opponent feels'], 'A popular move is not always the best one. Check it and understand it.'),
+      S(5, 'Black to move. Start closing in the b3 bishop.', 'The pawns shut the bishop in, the Noah’s Ark trap.')),
+    2: station('Different move orders can reach the same position. That is a transposition.',
+      Q('What is a transposition?', ['The same position reached by a different move order', 'Swapping the king and rook', 'Trading queens early'], 'Choose your move order so the opponent cannot steer into lines you do not want.'),
+      Q('Why does move order matter?', ['It can allow or stop an opening you want to avoid', 'It changes how pieces move', 'It decides who has White'], 'One knight move played early or late can close a door for your opponent.'),
+      S(8, 'Avoid the Nimzo-Indian. Which knight move does it?', 'Now a bishop check on b4 has no knight on c3 to pin.')),
+    3: station('Prepare for the person, too: aim for positions your opponent does not like.',
+      Q('Your opponent loves wild attacks. A good choice is…', ['A solid position, maybe with queens off', 'The sharpest line they know best', 'Giving up pawns for nothing'], 'Take away what they enjoy, while playing something you understand.'),
+      S(7, 'Black to move. A trap weapon: attack the knight and g2 together.', 'Two threats at once, and White has to be very careful.')),
+    4: station('Know the traps in your own openings. Here a knight that looks pinned is not.',
+      S(3, 'Black to move. The pin is not real. Take the knight.', 'The bishop check wins the queen back.'),
+      S(1, 'A pawn is pinned. Use that for a mate.', 'The e7 pawn cannot capture, so it is mate.'),
+      S(2, 'Black to move. The e2 pawn is pinned. Find the mate.', 'The pawn cannot take the knight, because of the queen.'),
+      S(6, 'Black to move. Do not run with the queen. Pin the bishop.', 'The bishop is pinned, and a mate on c1 follows.'))
+  }
+};

@@ -7,6 +7,7 @@ import UserPrefsSync from './components/UserPrefsSync';
 import PageMeta from './components/PageMeta';
 import ChatAssistant from './components/chat/ChatAssistant';
 import { AppLayout } from './components/layout/AppLayout';
+import { BookingProvider } from './components/booking/BookingContext';
 
 // Keep the lightest entry routes eager for first paint.
 import LandingPage from './pages/LandingPage';
@@ -241,7 +242,9 @@ function App() {
       <AuthProvider>
         <UserPrefsSync />
         <Router>
-          <AppShell />
+          <BookingProvider>
+            <AppShell />
+          </BookingProvider>
         </Router>
       </AuthProvider>
     </ThemeProvider>
