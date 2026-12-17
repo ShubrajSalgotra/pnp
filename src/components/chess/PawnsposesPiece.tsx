@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * The Pawnsposes 2D piece sets: flat, single-colour shapes.
@@ -8,7 +8,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 
 export type PieceKind = 'k' | 'q' | 'r' | 'b' | 'n' | 'p';
 export type PieceCode = `${'w' | 'b'}${PieceKind}`;
-export type PieceSetId = 'signature' | 'classic' | 'geometric' | 'coin';
+export type PieceSetId = 'signature' | 'classic' | 'geometric';
+
+/** A finish laid over any piece style: gloss, sticker outline, or a gradient fill. */
+export type PieceEffect = 'none' | 'gloss' | 'sticker' | 'rainbow' | 'galaxy';
 
 export const PIECE_NAMES: Record<PieceKind, string> = {
   k: 'King',
@@ -23,7 +26,6 @@ export const PIECE_SETS: { id: PieceSetId; name: string; note: string }[] = [
   { id: 'signature', name: 'Signature', note: 'Floating figure above a rounded base.' },
   { id: 'classic', name: 'Classic', note: 'Familiar soft shapes on a solid base.' },
   { id: 'geometric', name: 'Geometric', note: 'Straight lines and sharp corners.' },
-  { id: 'coin', name: 'Coin', note: 'Each figure on a round token.' },
 ];
 
 const PALETTE = {
@@ -170,14 +172,27 @@ const FIGURES: Record<PieceSetId, ShapeSet> = {
   signature,
   classic,
   geometric,
-  coin: classic,
 };
+
+/** Gradient fills, by effect and side. Drawn across the whole 100x100 box so a piece and its base blend. */
+const GRADIENTS: Partial<Record<PieceEffect, Record<'w' | 'b', { stops: string[]; edge: string }>>> = {
+  rainbow: {
+    w: { stops: ['#ffc2d4', '#ffe9a8', '#c4f2d4', '#bcd9ff', '#dcc4ff'], edge: '#5a3a6e' },
+    b: { stops: ['#e0457b', '#f0a020', '#2fbf71', '#3a86e0', '#8b4fd8'], edge: '#2a1442' },
+  },
+  galaxy: {
+    w: { stops: ['#f4f8ff', '#bfcbff', '#e0bfff'], edge: '#3a2f7a' },
+    b: { stops: ['#160f3c', '#4b2a99', '#b3379a'], edge: '#0b0722' },
+  },
+};
+
+/** Little stars scattered over galaxy pieces. */
+const STARS: [number, number, number][] = [[38, 38, 1.6], [60, 30, 1.2], [52, 52, 1.8], [42, 64, 1.2], [64, 58, 1.4]];
 
 const BASES: Record<PieceSetId, React.ReactNode> = {
   signature: <rect x="24" y="80" width="52" height="11" rx="5.5" />,
   classic: <path d="M25 91v-7c0-4 3-6 7-6h36c4 0 7 2 7 6v7H25Z" />,
   geometric: <path d="M26 80h48v11H26z" />,
-  coin: null,
 };
 
 const OUTLINE = { strokeWidth: 3, strokeLinejoin: 'round' as const };
@@ -191,13 +206,15 @@ export const PawnsposesPiece: React.FC<{
   className?: string;
   /** Centre the drawing in its square at one shared scale (pawns stay smaller than queens). */
   fit?: boolean;
-}> = ({ piece, set = 'signature', className, fit = false }) => {
+  effect?: PieceEffect;
+}> = ({ piece, set = 'signature', className, fit = false, effect = 'none' }) => {
+  const uid = useId();
   const fitKey = `${set}-${piece}`;
   const drawingRef = useRef<SVGGElement>(null);
   const [fitBox, setFitBox] = useState<string | undefined>(fit ? FIT_CACHE.get(fitKey) : undefined);
 
   useLayoutEffect(() => {
-    if (!fit || set === 'coin' || fitBox) return;
+    if (!fit || fitBox) return;
     const node = drawingRef.current;
     if (!node) return;
     try {
@@ -217,33 +234,71 @@ export const PawnsposesPiece: React.FC<{
 
   const side = piece[0] as 'w' | 'b';
   const kind = piece[1] as PieceKind;
-  const { fill, edge, mark } = PALETTE[side];
+  const gradient = GRADIENTS[effect]?.[side];
+  const palette = PALETTE[side];
+  const fill = gradient ? `url(#${uid}-fill)` : palette.fill;
+  const edge = gradient ? gradient.edge : effect === 'sticker' && side === 'b' ? 'var(--pnp-black, #13241b)' : palette.edge;
+  const mark = side === 'b' || !gradient ? palette.mark : gradient.edge;
   const label = `${side === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[kind]}`;
-  const shape = FIGURES[set][kind];
+  const shape = (FIGURES[set] || FIGURES.signature)[kind];
 
   return (
     <svg className={className} viewBox={fitBox || '0 0 100 100'} role="img" aria-label={label}>
       <title>{label}</title>
-      {set === 'coin' ? (
-        // A token in the side's colour carrying the figure in the contrast colour.
-        <>
-          <circle cx="50" cy="50" r="43" style={{ fill, stroke: edge }} {...OUTLINE} />
-          <g transform="translate(50 50) scale(0.76) translate(-50 -44)">
-            <g style={{ fill: mark, stroke: mark }} {...OUTLINE}>
-              {shape.body}
-            </g>
-            <g style={{ color: fill }}>{shape.mark}</g>
-          </g>
-        </>
-      ) : (
-        <g ref={drawingRef}>
-          <g style={{ fill, stroke: edge }} {...OUTLINE}>
+      <defs>
+        {gradient && (
+          <linearGradient id={`${uid}-fill`} gradientUnits="userSpaceOnUse" x1="18" y1="10" x2="82" y2="92">
+            {gradient.stops.map((color, index) => (
+              <stop key={color} offset={`${(index / (gradient.stops.length - 1)) * 100}%`} stopColor={color} />
+            ))}
+          </linearGradient>
+        )}
+        {effect === 'gloss' && (
+          <>
+            <linearGradient id={`${uid}-shine`} gradientUnits="userSpaceOnUse" x1="25" y1="10" x2="75" y2="92">
+              <stop offset="0" stopColor="#fff" stopOpacity="0.7" />
+              <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+              <stop offset="1" stopColor="#000" stopOpacity="0.28" />
+            </linearGradient>
+          </>
+        )}
+      </defs>
+      <g
+        ref={drawingRef}
+        style={{
+          filter:
+            effect === 'sticker'
+              ? 'drop-shadow(2.5px 3.5px 0 rgba(0,0,0,0.38))'
+              : effect === 'gloss'
+                ? 'drop-shadow(0 3px 2px rgba(0,0,0,0.35))'
+                : undefined,
+        }}
+      >
+        {effect === 'sticker' && (
+          <g style={{ fill: '#fff', stroke: '#fff' }} strokeWidth="10" strokeLinejoin="round">
             {shape.body}
             {BASES[set]}
           </g>
-          <g style={{ color: mark }}>{shape.mark}</g>
+        )}
+        <g style={{ fill, stroke: edge }} {...OUTLINE} strokeWidth={effect === 'sticker' ? 4 : OUTLINE.strokeWidth}>
+          {shape.body}
+          {BASES[set]}
         </g>
-      )}
+        {effect === 'gloss' && (
+          <g style={{ fill: `url(#${uid}-shine)`, stroke: 'none' }}>
+            {shape.body}
+            {BASES[set]}
+          </g>
+        )}
+        {effect === 'galaxy' && (
+          <g style={{ fill: '#fff' }} opacity="0.85">
+            {STARS.map(([cx, cy, r]) => (
+              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />
+            ))}
+          </g>
+        )}
+        <g style={{ color: mark }}>{shape.mark}</g>
+      </g>
     </svg>
   );
 };

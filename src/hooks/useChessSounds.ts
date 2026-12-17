@@ -1,4 +1,24 @@
 import { useCallback, useRef } from 'react';
+import { hasPack, playPackSound, type SoundEvent } from '../utils/soundPacks';
+import { playMoveEffect } from '../utils/moveEffects';
+
+/** Choices saved by the board picker (sound pack, move effect) are read fresh, so a change applies at once. */
+const chosen = (key: 'soundPack' | 'moveEffect'): string | undefined => {
+  try {
+    return JSON.parse(localStorage.getItem('pnp_board_prefs') || '{}')[key];
+  } catch {
+    return undefined;
+  }
+};
+
+/** Plays the chosen pack's sound and effect for an event; false when the soft default should play. */
+const custom = (event: SoundEvent) => {
+  if (event !== 'move') playMoveEffect(chosen('moveEffect'), event === 'success');
+  const pack = chosen('soundPack');
+  if (!hasPack(pack)) return false;
+  playPackSound(pack as string, event);
+  return true;
+};
 
 type MoveSoundInput = {
   san?: string;
@@ -85,11 +105,13 @@ export function useChessSounds() {
   );
 
   const playMove = useCallback(() => {
+    if (custom('move')) return;
     tone(420, 0.09, { type: 'sine', volume: 0.022, attack: 0.01, release: 0.05 });
     tone(630, 0.07, { type: 'triangle', volume: 0.012, delay: 0.018, release: 0.04 });
   }, [tone]);
 
   const playCapture = useCallback(() => {
+    if (custom('capture')) return;
     tone(260, 0.11, {
       type: 'triangle',
       volume: 0.028,
@@ -101,6 +123,7 @@ export function useChessSounds() {
   }, [tone]);
 
   const playCheck = useCallback(() => {
+    if (custom('check')) return;
     tone(540, 0.1, { type: 'sine', volume: 0.024, release: 0.06 });
     tone(720, 0.12, { type: 'triangle', volume: 0.018, delay: 0.07, release: 0.07 });
   }, [tone]);
@@ -134,6 +157,7 @@ export function useChessSounds() {
   }, [tone]);
 
   const playSuccess = useCallback(() => {
+    if (custom('success')) return;
     tone(523.25, 0.14, { type: 'sine', volume: 0.028, release: 0.08 });
     tone(659.25, 0.16, { type: 'sine', volume: 0.024, delay: 0.1, release: 0.09 });
     tone(783.99, 0.2, { type: 'triangle', volume: 0.02, delay: 0.2, release: 0.1 });

@@ -67,16 +67,9 @@ const Navbar: React.FC = () => {
     >
       <div className="pointer-events-auto w-full">
         <div className="border-b border-slate-200 bg-white/95 px-3 shadow-[0_4px_18px_rgba(0,0,0,0.05)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/90 sm:px-8">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:h-16 sm:gap-4 lg:px-4">
-            <Link to="/" className="group flex min-w-0 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 transition">
-              <img
-                src="/pnp_logo.webp"
-                alt="Pawnsposes logo"
-                className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/20 sm:h-9 sm:w-9"
-              />
-              <span className="truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-white sm:text-base">
-                Pawnsposes
-              </span>
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:h-[4.5rem] sm:gap-4 lg:px-4">
+            <Link to="/" className="group flex min-w-0 shrink-0 items-center rounded-xl py-1 transition dark:bg-white dark:px-2" aria-label="Pawnsposes home">
+              <img src="/logo-full.svg" alt="Pawnsposes. Chase the next move" className="h-10 w-auto sm:h-12" />
             </Link>
 
             {currentUser && (

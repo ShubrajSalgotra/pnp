@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
-import { BOARD_FRAME_INSET } from './chess/boardStyle';
+import { useBoardMarks } from '../hooks/useBoardMarks';
 import { buzz, celebrate } from '../utils/puzzleFx';
 import type { PuzzleTrainingCategory as StartCategory } from '../types/puzzle';
 import { useBoardStyle } from '../components/chess/boardStyle';
@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BookOpen,
   ChevronLeft,
+  Clock3,
   ExternalLink,
   Eye,
   Flag,
@@ -43,6 +44,14 @@ import { userDataService } from '../services/userDataService';
 import { DEFAULT_PUZZLE_PROGRESS } from '../types/userData';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
+
+/** "42 sec" or "1 min 12 sec". */
+const describeThinkTime = (seconds: number) => {
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return `${total} sec`;
+  const minutes = Math.floor(total / 60);
+  return total % 60 ? `${minutes} min ${total % 60} sec` : `${minutes} min`;
+};
 
 const OPPONENT_REPLY_DELAY_MS = 420;
 const EXPLORE_ENGINE_DEPTH = 12;
@@ -741,8 +750,10 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
   });
   const boardTouch = useBoardTouchTap(boardOrientation, fen, (square, piece) =>
     boardOptions.onSquareClick({ square, piece: piece as never }),
-    BOARD_FRAME_INSET
+    boardStyle.frameInset
   );
+
+  const boardMarks = useBoardMarks(boardOrientation, fen, boardStyle.frameInset);
 
   const boardArrows = useMemo(() => {
     if (isExploring && exploreCandidates.length > 0) {
@@ -1023,13 +1034,16 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
         <div ref={boardBoxRef} className="relative aspect-square w-full lg:w-[min(1180px,calc(100vh-3rem))]">
           <div
             {...boardTouch}
+            {...boardMarks.handlers}
             className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
-            style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}
+            style={{ background: boardStyle.frame, padding: `${boardStyle.frameInset * 100}%` }}
           >
             <Chessboard
               options={{
                 ...boardOptions,
                 ...boardStyle.options,
+                squareStyles: { ...boardOptions.squareStyles, ...boardMarks.marks },
+                allowDrawingArrows: true,
                 boardOrientation,
                 arrows: boardArrows,
               }}
@@ -1181,6 +1195,12 @@ const PuzzleTrainer: React.FC<PuzzleTrainerProps> = ({
               <p className="mt-0.5 text-slate-600 dark:text-slate-300">
                 You played <span className="font-mono font-bold">{weakness.playedMoveSan}</span>
               </p>
+              {typeof weakness.timeSpentSeconds === 'number' && (
+                <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-200">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  Thought for {describeThinkTime(weakness.timeSpentSeconds)}
+                </p>
+              )}
               {weakness.gameUrl && (
                 <a
                   href={weakness.gameUrl}

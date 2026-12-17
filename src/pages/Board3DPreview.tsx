@@ -114,7 +114,7 @@ const Board3DPreview: React.FC = () => {
     <main className="board-preview">
       <div className="board-preview__topline">
         <a className="board-preview__brand" href="/" aria-label="Pawnsposes home">
-          <img className="board-preview__brand-mark" src="/pnp_logo.webp" alt="" />
+          <img className="board-preview__brand-mark" src="/logo-mark.svg" alt="" />
           <span>PAWNSPOSES</span>
         </a>
         <nav className="board-preview__switch" aria-label="Board style">

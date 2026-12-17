@@ -21,10 +21,8 @@ import {
 import { getLeaderboard, getPracticeStats, getUserPuzzleRating } from '../services/practiceService';
 import type { LeaderboardEntry, PracticeStats } from '../types/practice';
 import type { ChessReport } from '../types/report';
-import { useBoardPrefs } from '../components/chess/boardStyle';
+import BoardPicker from '../components/chess/BoardPicker';
 import { DashArt, type DashArtName } from '../components/dashboard/DashArt';
-import { BOARD_THEMES } from '../components/chess/boardThemes';
-import { PawnsposesPiece, PIECE_SETS, type PieceCode } from '../components/chess/PawnsposesPiece';
 import { profileAnalysisService } from '../services/profileAnalysisService';
 import { userDataService } from '../services/userDataService';
 import { PlayerAnalysisProfile } from '../types/profileAnalysis';
@@ -661,9 +659,9 @@ const DashboardPage: React.FC = () => {
             </span>
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-slate-500 dark:text-white/55">{label}</p>
-              <p className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
+              <div className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
                 {isLoadingProfile && (label === 'Rapid' || label === 'Blitz') ? <Skeleton className="h-7 w-14" /> : value}
-              </p>
+              </div>
             </div>
           </div>
         ))}
@@ -820,15 +818,14 @@ const DashboardPage: React.FC = () => {
               <p className="mt-3 text-sm text-slate-500 dark:text-white/55">Solve a puzzle to get on the board.</p>
             )}
           </section>
-
-          {/* Board look, used on every board */}
-          <section className={panel}>
-            <h2 className={sectionTitle}>Your board</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-white/50">Used on every board in the app.</p>
-            <BoardPicker />
-          </section>
         </aside>
       </div>
+
+      {/* Board look, used on every board */}
+      <section className={`${panel} mt-8 lg:mt-10`}>
+        <h2 className={sectionTitle}>Your board</h2>
+        <BoardPicker />
+      </section>
 
       <ReportPopup
         isOpen={isReportPopupOpen}
@@ -842,65 +839,6 @@ const DashboardPage: React.FC = () => {
         message={message}
         error={error}
       />
-    </div>
-  );
-};
-
-/** Board colours and piece set, with a small preview. */
-const BoardPicker: React.FC = () => {
-  const { prefs, setPrefs } = useBoardPrefs();
-  const theme = BOARD_THEMES.find((t) => t.id === prefs.boardTheme) || BOARD_THEMES[0];
-  const vars = {
-    '--pnp-white': theme.whitePiece,
-    '--pnp-black': theme.blackPiece,
-    '--pnp-ink': theme.ink
-  } as React.CSSProperties;
-  const preview: (PieceCode | null)[] = ['br', 'bn', 'bk', null, null, 'wp', 'wq', 'wk'];
-
-  return (
-    <div className="mt-3 space-y-4">
-      <div className="mx-1 grid max-w-xs grid-cols-4 overflow-hidden rounded-xl ring-4" style={{ ...vars, ['--tw-ring-color' as string]: theme.frame }}>
-        {preview.map((piece, index) => (
-          <div
-            key={index}
-            className="flex aspect-square items-center justify-center"
-            style={{ background: (index + Math.floor(index / 4)) % 2 ? theme.dark : theme.light }}
-          >
-            {piece && <PawnsposesPiece piece={piece} set={prefs.pieceSet} className="h-[82%] w-[82%]" />}
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Board colours">
-        {BOARD_THEMES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            title={item.name}
-            aria-label={item.name}
-            aria-pressed={item.id === prefs.boardTheme}
-            onClick={() => setPrefs({ boardTheme: item.id })}
-            className={`h-9 w-9 rounded-full border-2 transition ${item.id === prefs.boardTheme ? 'border-slate-900 dark:border-white' : 'border-transparent'}`}
-            style={{ background: `conic-gradient(${item.dark} 25%, ${item.light} 0 50%, ${item.dark} 0 75%, ${item.light} 0)` }}
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Piece style">
-        {PIECE_SETS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={item.id === prefs.pieceSet}
-            onClick={() => setPrefs({ pieceSet: item.id })}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-              item.id === prefs.pieceSet
-                ? 'border-primary-700 bg-primary-700 text-white'
-                : 'border-slate-200 text-slate-700 hover:border-primary-600 dark:border-white/15 dark:text-white/75'
-            }`}
-          >
-            {item.name}
-          </button>
-        ))}
-      </div>
     </div>
   );
 };

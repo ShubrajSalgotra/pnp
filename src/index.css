@@ -266,6 +266,14 @@
   35%, 75% { transform: translateX(9px); }
   90% { transform: translateX(-3px); }
 }
+/* A piece that cannot go there: the board gives a short shake. */
+.fx-nudge { animation: fx-nudge .38s ease; }
+@keyframes fx-nudge {
+  15%, 55% { transform: translateX(-5px); }
+  35%, 75% { transform: translateX(5px); }
+  90% { transform: translateX(-2px); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-nudge { animation: none; } }
 .fx-bump { animation: fx-bump .5s ease; }
 @keyframes fx-bump { 40% { transform: scale(1.3); } }
 

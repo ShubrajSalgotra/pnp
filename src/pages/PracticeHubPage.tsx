@@ -87,7 +87,7 @@ const PracticeHubPage: React.FC = () => {
   const current = list[Math.min(idx, list.length - 1)];
 
   return (
-    <div className="landing-font bg-white sm:min-h-[calc(100dvh-4rem)]">
+    <div className="landing-font bg-white dark:bg-slate-950 sm:min-h-[calc(100dvh-4rem)]">
       <div className="ppai pr-page">
         <div className="pr-layout">
           <div className="pr-filters">

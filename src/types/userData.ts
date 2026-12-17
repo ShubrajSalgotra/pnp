@@ -6,8 +6,18 @@ export type ThemePreference = 'light' | 'dark';
 export interface UserPreferences {
   theme: ThemePreference;
   /** Board colours and piece set, see components/chess/boardStyle.tsx */
-  boardTheme?: 'forest' | 'walnut' | 'ocean' | 'graphite' | 'mint';
-  pieceSet?: 'signature' | 'classic' | 'geometric' | 'coin';
+  boardTheme?: string;
+  /** The squares and frame of the board a player made themselves (`boardTheme: 'custom'`). */
+  /** Square texture and piece colours bought with coins. */
+  /** Sound pack and move effect bought with coins. */
+  frameStyle?: string;
+  soundPack?: string;
+  moveEffect?: string;
+  piecePalette?: string;
+  customBoard?: { light: string; dark: string; frame: string };
+  pieceSet?: string;
+  /** A finish bought with coins: gloss, sticker, rainbow or galaxy. */
+  pieceEffect?: string;
 }
 
 export interface PuzzleProgress {

@@ -6,6 +6,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import './landing.css';
 
 const COACHING_EMAIL = 'Pawnsposes@gmail.com';
+/** How long the form waits for FormSubmit before thanking the visitor; the request itself keeps going. */
+const MAX_WAIT_MS = 8000;
 
 const countryCodes = [
   { code: '+1', name: '🇺🇸 +1' },
@@ -76,6 +78,39 @@ const fieldClass =
 const ctaClass =
   'inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#e7ac20] text-base font-bold text-[#2a1d00] transition hover:bg-[#f0b52a] disabled:cursor-not-allowed disabled:opacity-50';
 
+type DemoRequest = {
+  name: string;
+  classFor: string;
+  ageGroup: string;
+  level: string;
+  chessAccount: string;
+  whatsapp: string;
+};
+
+/** Emails the request the same way the chat bot does: `keepalive` lets it finish even if the page closes. */
+const emailRequest = async (request: DemoRequest) => {
+  const response = await fetch(`https://formsubmit.co/ajax/${COACHING_EMAIL}`, {
+    method: 'POST',
+    keepalive: true,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    },
+    body: JSON.stringify({
+      _subject: `Free demo request from ${request.name}`,
+      _template: 'table',
+      _captcha: 'false',
+      ...request
+    })
+  });
+  const result = await response.json();
+
+  // the service sends success as the text "false", not only the boolean
+  if (!response.ok || String(result.success) === 'false') {
+    throw new Error(`Form service replied ${response.status}: ${result.message || 'no reason given'}`);
+  }
+};
+
 interface DemoRequestModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -96,6 +131,8 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
   };
   const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [contactError, setContactError] = useState('');
+  /** Ready-written email with the same details, offered when the form service fails. */
+  const [mailFallback, setMailFallback] = useState('');
 
   const updateContactField = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
@@ -119,6 +156,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
     }
     setContactStatus('sending');
     setContactError('');
+    setMailFallback('');
 
     const trimmedName = contactForm.name.trim();
     const trimmedWhatsapp = contactForm.whatsapp.trim();
@@ -138,37 +176,38 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
       return;
     }
 
-    try {
-      const response = await fetch(`https://formsubmit.co/ajax/${COACHING_EMAIL}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          _subject: `Free demo request from ${trimmedName}`,
-          _template: 'table',
-          _captcha: 'false',
-          name: trimmedName,
-          classFor: contactForm.forWho,
-          ageGroup: contactForm.ageGroup,
-          level: contactForm.level,
-          chessAccount: trimmedUsername ? `${contactForm.chessPlatform}: ${trimmedUsername}` : 'Not given',
-          whatsapp: fullWhatsappNumber
-        })
-      });
-      const result = await response.json();
+    const request: DemoRequest = {
+      name: trimmedName,
+      classFor: contactForm.forWho,
+      ageGroup: contactForm.ageGroup,
+      level: contactForm.level,
+      chessAccount: trimmedUsername ? `${contactForm.chessPlatform}: ${trimmedUsername}` : 'Not given',
+      whatsapp: fullWhatsappNumber
+    };
 
-      if (!response.ok || result.success === false) {
-        throw new Error('Contact form submission failed');
-      }
+    try {
+      // A reply that says "no" is shown as an error; a slow one is left to finish on its own.
+      const sending = emailRequest(request);
+      sending.catch((error) => console.error('Could not email the demo request:', error));
+      await Promise.race([sending, new Promise((resolve) => window.setTimeout(resolve, MAX_WAIT_MS))]);
 
       setContactStatus('sent');
       setContactForm(emptyForm);
       setStep(1);
     } catch (error) {
       console.error(error);
-      setContactError('Please message us on WhatsApp if this continues.');
+      const details = [
+        `Name: ${request.name}`,
+        `Class for: ${contactForm.forWho}`,
+        `Age group: ${contactForm.ageGroup}`,
+        `Level: ${contactForm.level}`,
+        `Chess account: ${trimmedUsername ? `${contactForm.chessPlatform}: ${trimmedUsername}` : 'Not given'}`,
+        `WhatsApp: ${fullWhatsappNumber}`
+      ].join('\n');
+      setMailFallback(
+        `mailto:${COACHING_EMAIL}?subject=${encodeURIComponent(`Free demo request from ${trimmedName}`)}&body=${encodeURIComponent(details)}`
+      );
+      setContactError('Please try again, or send it by email.');
       setContactStatus('error');
     }
   };
@@ -335,7 +374,14 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ open, onOpen
                 </button>
                 <div className="mt-2 text-center text-xs" aria-live="polite">
                   {contactStatus === 'error' ? (
-                    <p className="font-medium text-red-600">We could not send this right now. {contactError}</p>
+                    <p className="font-medium text-red-600">
+                      We could not send this right now. {contactError}
+                      {mailFallback && (
+                        <a href={mailFallback} className="ml-1 font-bold underline">
+                          Email us
+                        </a>
+                      )}
+                    </p>
                   ) : (
                     <p className="text-gray-500">
                       We'll WhatsApp you to pick a time. Your number is only used for this class.

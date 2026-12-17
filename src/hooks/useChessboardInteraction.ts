@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard';
+import { useChessSounds } from './useChessSounds';
 import {
   BOARD_DARK,
   BOARD_LIGHT,
@@ -11,6 +12,7 @@ import {
   LEGAL_MOVE_DOT,
   SELECTED_SQUARE_TINT,
   getLegalTargets,
+  rejectIllegalDrop,
   sideToMoveFromFen,
 } from '../utils/chessboardTheme';
 
@@ -33,6 +35,7 @@ export function useChessboardInteraction({
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [hoverSquare, setHoverSquare] = useState<string | null>(null);
   const suppressClickRef = useRef(false);
+  const { playIllegal } = useChessSounds();
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -83,11 +86,16 @@ export function useChessboardInteraction({
   const applyMove = useCallback(
     (from: string, to: string): boolean => {
       if (!enabled || from === to) return false;
+      // Not a legal move: the piece goes back, with a buzz, and the page is not told.
+      if (rejectIllegalDrop(fen, from, to)) {
+        playIllegal();
+        return false;
+      }
       const accepted = onMoveRef.current(from, to);
       if (accepted) clearSelection();
       return accepted;
     },
-    [clearSelection, enabled]
+    [clearSelection, enabled, fen, playIllegal]
   );
 
   const handlePieceDrop = useCallback(
