@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
-import { BOARD_FRAME_INSET } from '../components/chess/boardStyle';
+import { useBoardMarks } from '../hooks/useBoardMarks';
 import { useBoardStyle } from '../components/chess/boardStyle';
 import { useNavigate } from 'react-router-dom';
 import { Chess, type Square } from 'chess.js';
@@ -411,8 +411,10 @@ const OpponentPracticePage: React.FC = () => {
   });
   const boardTouch = useBoardTouchTap(boardOrientation, currentFen, (square, piece) =>
     boardOptions.onSquareClick({ square, piece: piece as never }),
-    BOARD_FRAME_INSET
+    boardStyle.frameInset
   );
+
+  const boardMarks = useBoardMarks(boardOrientation, currentFen, boardStyle.frameInset);
 
   const movePairs = useMemo(() => {
     const pairs: Array<{
@@ -610,13 +612,16 @@ const OpponentPracticePage: React.FC = () => {
           <div className="relative aspect-square w-full self-center lg:w-[min(calc(100dvh-1.5rem),calc(100vw-42rem))]">
             <div
               {...boardTouch}
+              {...boardMarks.handlers}
               className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
-              style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}
+              style={{ background: boardStyle.frame, padding: `${boardStyle.frameInset * 100}%` }}
             >
               <Chessboard
                 options={{
                   ...boardOptions,
                   ...boardStyle.options,
+                  squareStyles: { ...boardOptions.squareStyles, ...boardMarks.marks },
+                  allowDrawingArrows: true,
                   boardOrientation,
                   arrows: engineArrows,
                 }}

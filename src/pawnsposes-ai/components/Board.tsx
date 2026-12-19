@@ -203,6 +203,20 @@ export function Board({
       const target = squareAt(e.clientX, e.clientY);
       if (target && target !== current.from && live.current.dests?.[current.from]?.includes(target)) {
         live.current.onMove?.(current.from, target);
+      } else if (target && target !== current.from) {
+        // A square the piece cannot go to: it stays where it was, and the board gives a short shake.
+        try {
+          navigator.vibrate?.(55);
+        } catch {
+          /* not supported */
+        }
+        const board = rootRef.current;
+        if (board && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          board.classList.remove('fx-nudge');
+          void board.offsetWidth;
+          board.classList.add('fx-nudge');
+          window.setTimeout(() => board.classList.remove('fx-nudge'), 400);
+        }
       }
     };
     window.addEventListener('pointermove', move);

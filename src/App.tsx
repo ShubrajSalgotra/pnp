@@ -69,8 +69,7 @@ const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
   const isLandingPage = location.pathname === '/';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-  const isOpenPage = ['/learn', '/practice-hub', '/terms', '/privacy'].includes(location.pathname);
-  const isPublicView = !currentUser || isLandingPage || isAuthPage || isOpenPage;
+  const isPublicView = !currentUser || isLandingPage || isAuthPage;
 
   // The landing and sign-in pages are always light; the saved theme applies after login.
   const { setForceLight } = useTheme();
@@ -221,7 +220,7 @@ const AppShell: React.FC = () => {
           <div
             className={
               [
-                !isLandingPage ? 'pt-14 sm:pt-16' : '',
+                !isLandingPage ? 'pt-14 sm:pt-[4.5rem]' : '',
                 // Space for the mobile bottom bar
                 !currentUser ? 'pb-16 sm:pb-0' : ''
               ].join(' ').trim() || undefined

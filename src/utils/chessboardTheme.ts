@@ -88,6 +88,30 @@ export function getLegalTargets(
   }
 }
 
+/**
+ * A piece dropped on a square it cannot go to is not a wrong answer, just not a move: the board
+ * puts the piece back and the phone gives a short buzz. Returns true when it did that.
+ */
+export function rejectIllegalDrop(fen: string, from: string, to: string): boolean {
+  if (getLegalTargets(fen, from).some((target) => target.to === to)) return false;
+  try {
+    navigator.vibrate?.(55);
+  } catch {
+    /* not supported */
+  }
+  // Laptops cannot vibrate, so the board itself gives a short shake. The board under the
+  // pointer is the one that was played on.
+  const board = (document.querySelector('.review-chessboard:hover') ||
+    document.querySelector('.review-chessboard')) as HTMLElement | null;
+  if (board && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    board.classList.remove('fx-nudge');
+    void board.offsetWidth; // restart the animation
+    board.classList.add('fx-nudge');
+    window.setTimeout(() => board.classList.remove('fx-nudge'), 400);
+  }
+  return true;
+}
+
 export function sideToMoveFromFen(fen: string): 'w' | 'b' {
   try {
     return new Chess(fen).turn();

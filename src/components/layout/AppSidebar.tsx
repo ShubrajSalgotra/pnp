@@ -146,7 +146,7 @@ export const AppSidebar: React.FC = () => {
       >
         <div className={`mb-6 flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between px-2'}`}>
           <Link to="/dashboard" className="flex min-w-0 items-center gap-3" title="Dashboard">
-            <img src="/pnp_logo.webp" alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-primary-600/20" />
+            <img src="/logo-mark.svg" alt="" className="h-9 w-9 shrink-0" />
             {!collapsed && <span className="truncate text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>}
           </Link>
           <button
@@ -207,7 +207,7 @@ export const AppSidebar: React.FC = () => {
       {/* Phone: a slim top bar and tabs along the bottom */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 md:hidden">
         <Link to="/dashboard" className="flex items-center gap-2.5">
-          <img src="/pnp_logo.webp" alt="" className="h-8 w-8 rounded-full object-cover" />
+          <img src="/logo-mark.svg" alt="" className="h-8 w-8" />
           <span className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Pawnsposes</span>
         </Link>
         <div className="flex items-center gap-2.5">

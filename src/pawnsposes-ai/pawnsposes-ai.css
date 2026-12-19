@@ -9,6 +9,14 @@
   --pp-muted: #5d6b63;
   --pp-line: #dde5df;
   --pp-bg: #ffffff;
+  --pp-gold-ink: #7a5a0c;
+  --pp-card: #ffffff;
+  --pp-track: #e8ebe5;
+  --pp-text: #1f2d24;
+  --pp-good-bg: #e4f3e9;
+  --pp-good-ink: #14532d;
+  --pp-bad-bg: #fbe9e5;
+  --pp-bad-ink: #7c2412;
   --pp-soft: #f3f6f2;
   --pp-mint: #eef5ef;
   --pp-win: #2f8a57;
@@ -104,7 +112,7 @@
   font-weight: 700;
   font-size: 14px;
   background: var(--pp-gold-soft);
-  color: #7a5a0c;
+  color: var(--pp-gold-ink);
   padding: 6px 12px;
   border-radius: 999px;
 }
@@ -215,7 +223,7 @@
   color: #fff;
 }
 .ppai .pp-btn.ghost {
-  background: #fff;
+  background: var(--pp-card);
   border-color: var(--pp-line);
   color: var(--pp-ink);
 }
@@ -255,7 +263,7 @@
   padding: 8px 14px;
   border-radius: 999px;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -274,15 +282,15 @@
   color: #fff;
 }
 .ppai .pp-chip.right {
-  background: #e4f3e9;
+  background: var(--pp-good-bg);
   border-color: var(--pp-win);
-  color: #14532d;
+  color: var(--pp-good-ink);
   opacity: 1;
 }
 .ppai .pp-chip.wrong {
-  background: #fbe9e5;
+  background: var(--pp-bad-bg);
   border-color: var(--pp-loss);
-  color: #7c2412;
+  color: var(--pp-bad-ink);
   opacity: 1;
 }
 .ppai .pp-tag {
@@ -298,19 +306,19 @@
   white-space: nowrap;
 }
 .ppai .pp-tag.g {
-  background: #e4f3e9;
-  color: #14532d;
+  background: var(--pp-good-bg);
+  color: var(--pp-good-ink);
 }
 .ppai .pp-tag.y {
   background: var(--pp-gold-soft);
-  color: #7a5a0c;
+  color: var(--pp-gold-ink);
   margin-left: 10px;
   vertical-align: middle;
 }
 .ppai .pp-prog {
   height: 8px;
   border-radius: 99px;
-  background: #e8eee9;
+  background: var(--pp-track);
   overflow: hidden;
   margin: 10px 0;
   width: 100%;
@@ -339,12 +347,12 @@
   min-height: 52px;
 }
 .ppai .pp-status.ok {
-  background: #e4f3e9;
-  color: #14532d;
+  background: var(--pp-good-bg);
+  color: var(--pp-good-ink);
 }
 .ppai .pp-status.bad {
-  background: #fbe9e5;
-  color: #7c2412;
+  background: var(--pp-bad-bg);
+  color: var(--pp-bad-ink);
 }
 .ppai .pp-status .mvn {
   font-weight: 800;
@@ -397,7 +405,7 @@
 .ppai .pp-skel {
   height: 280px;
   border-radius: var(--pp-radius);
-  background: linear-gradient(90deg, #eef2ef, #f7f9f7, #eef2ef);
+  background: linear-gradient(90deg, var(--pp-soft), var(--pp-mint), var(--pp-soft));
   background-size: 200% 100%;
   animation: pp-skel 1.2s infinite linear;
 }
@@ -432,7 +440,7 @@
   padding: 10px 14px;
   font: inherit;
   font-weight: 400;
-  background: #fff;
+  background: var(--pp-card);
   color: var(--pp-ink);
 }
 .ppai textarea.pp-in {
@@ -465,7 +473,7 @@
   white-space: nowrap;
 }
 .ppai .pp-seg button[aria-pressed='true'] {
-  background: #fff;
+  background: var(--pp-card);
   color: var(--pp-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -523,7 +531,7 @@
   align-items: flex-start;
   gap: 6px;
   text-align: left;
-  background: #fff;
+  background: var(--pp-card);
   border: 1.5px solid var(--pp-line);
   border-radius: 14px;
   padding: 16px;
@@ -650,7 +658,7 @@
   padding: 8px 14px 8px 8px;
   border-radius: 999px;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
@@ -748,7 +756,7 @@
   height: 46px;
   border-radius: 50%;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -816,7 +824,7 @@
   padding: 10px 16px;
   border-radius: 12px;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   font-weight: 700;
   cursor: pointer;
 }
@@ -841,7 +849,7 @@
   height: 36px;
   border-radius: 50%;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
@@ -898,7 +906,7 @@
   padding: 14px 16px;
   border-radius: 12px;
   border: 1.5px solid var(--pp-line);
-  background: #fff;
+  background: var(--pp-card);
   cursor: pointer;
   font-size: 15px;
 }
@@ -918,11 +926,11 @@
 }
 .ppai .pp-mco.right {
   border-color: var(--pp-win);
-  background: #e4f3e9;
+  background: var(--pp-good-bg);
 }
 .ppai .pp-mco.wrong {
   border-color: var(--pp-loss);
-  background: #fbe9e5;
+  background: var(--pp-bad-bg);
 }
 .ppai .pp-qblock {
   display: grid;
@@ -937,12 +945,12 @@
   border-radius: 10px;
 }
 .ppai .pp-qwhy.ok {
-  background: #e4f3e9;
-  color: #14532d;
+  background: var(--pp-good-bg);
+  color: var(--pp-good-ink);
 }
 .ppai .pp-qwhy.bad {
-  background: #fbe9e5;
-  color: #7c2412;
+  background: var(--pp-bad-bg);
+  color: var(--pp-bad-ink);
 }
 
 /* critical moments */
@@ -1038,7 +1046,7 @@
   color: var(--pp-win);
 }
 .ppai .pp-cmv.mid {
-  color: #9a6510;
+  color: var(--pp-gold-ink);
 }
 .ppai .pp-cmv.bad {
   color: var(--pp-loss);
@@ -1080,7 +1088,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--pp-gold-soft);
-  color: #7a5a0c;
+  color: var(--pp-gold-ink);
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -1198,7 +1206,7 @@
 }
 .ppai .ppb-sq.l .cf,
 .ppai .ppb-sq.l .cr {
-  color: #1f3329;
+  color: var(--pp-text);
 }
 .ppai .ppb-sq.d .cf,
 .ppai .ppb-sq.d .cr {
@@ -1386,7 +1394,7 @@
   align-items: flex-start;
   gap: 4px;
   text-align: left;
-  background: #fff;
+  background: var(--pp-card);
   border: 1.5px solid var(--pp-line);
   border-radius: 16px;
   padding: 16px;
@@ -1436,7 +1444,7 @@
   height: 6px;
 }
 .ppai .pp-lvpanel {
-  background: #fff;
+  background: var(--pp-card);
   border: 1px solid var(--pp-line);
   border-radius: 20px;
   padding: 24px;
@@ -1523,7 +1531,7 @@
   justify-content: space-between;
   gap: 14px;
   text-align: left;
-  background: #fff;
+  background: var(--pp-card);
   border: 1.5px solid var(--pp-line);
   border-radius: 14px;
   padding: 14px 16px;
@@ -1755,7 +1763,7 @@
   overflow: hidden;
   padding: 0;
   text-align: left;
-  background: #fff;
+  background: var(--pp-card);
   border: 1.5px solid var(--pp-line);
   border-radius: 20px;
   cursor: pointer;
@@ -1763,7 +1771,7 @@
 }
 .ppai .pp-topic:hover { transform: translateY(-5px); box-shadow: 0 18px 36px -18px var(--lv-to); }
 .ppai .pp-topic-art { position: relative; display: grid; place-items: center; height: 120px; background: linear-gradient(150deg, var(--lv-from), var(--lv-to)); }
-.ppai .pp-topic-no { position: absolute; top: 12px; left: 14px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--lv-to); font-weight: 800; }
+.ppai .pp-topic-no { position: absolute; top: 12px; left: 14px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--pp-card); color: var(--lv-to); font-weight: 800; }
 .ppai .pp-topic-piece { width: 74px; height: 74px; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.3)); }
 .ppai .pp-topic-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px; }
 .ppai .pp-topic-body b { font-size: 18px; line-height: 1.3; }
@@ -1772,7 +1780,7 @@
 .ppai .pp-topic-bar { background: var(--pp-soft); margin-top: 0; }
 .ppai .pp-topic-bar i { background: var(--lv-from); }
 
-.ppai .pp-full { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: #fff; animation: pp-open 0.25s ease; }
+.ppai .pp-full { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--pp-card); animation: pp-open 0.25s ease; }
 .ppai .pp-full-inner { max-width: 1180px; margin: 0 auto; padding: 18px 16px 56px; }
 @keyframes pp-open { from { opacity: 0; transform: translateY(18px); } }
 
@@ -1838,7 +1846,7 @@
   height: 34px;
   border: 1.5px solid var(--pp-line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--pp-card);
   cursor: pointer;
 }
 .ppai .pp-switch button:disabled { opacity: 0.35; cursor: default; }
@@ -1980,7 +1988,7 @@
   padding: 12px;
   border: 1px solid var(--pp-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--pp-card);
   box-shadow: 0 12px 30px rgba(20, 33, 26, 0.16);
 }
 .ppai .pp-reader-menu label {
@@ -1994,7 +2002,7 @@
   padding: 6px 8px;
   border: 1px solid var(--pp-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--pp-card);
   color: var(--pp-ink);
 }
 .ppai .pp-reader-menu small {
@@ -2042,3 +2050,31 @@
     max-height: calc(100dvh - 110px);
   }
 }
+
+/* Dark theme: the same variables, switched when the whole site is dark (`html.dark`). */
+.dark .ppai {
+  --pp-ink: #e7eee9;
+  --pp-text: #e7eee9;
+  --pp-muted: #9fb0a6;
+  --pp-line: rgba(255, 255, 255, 0.12);
+  --pp-bg: #020617;
+  --pp-card: #0f1b2d;
+  --pp-soft: #0b1424;
+  --pp-mint: #0f2a1f;
+  --pp-track: #243247;
+  --pp-gold-soft: #3a2f10;
+  --pp-good-bg: #12402a;
+  --pp-good-ink: #b6f0cd;
+  --pp-bad-bg: #4a1d16;
+  --pp-bad-ink: #ffcfc4;
+  --pp-gold-ink: #f2cf74;
+  --pp-forest: #1f5a3d;
+  --pp-forest-2: #2b7a54;
+  --pp-win: #4fbf80;
+  --pp-loss: #ee7b62;
+}
+.dark .ppai .lp-steps > [aria-selected='true'] { outline-color: #e7eee9; }
+.dark .ppai input,
+.dark .ppai select,
+.dark .ppai textarea { color: var(--pp-ink); background: var(--pp-card); }
+.dark .ppai .pp-skeleton { background: linear-gradient(90deg, #14223a, #1b2c47, #14223a); }

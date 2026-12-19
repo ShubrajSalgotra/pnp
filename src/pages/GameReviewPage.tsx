@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBoardTouchTap } from '../hooks/useBoardTouchTap';
-import { BOARD_FRAME_INSET } from '../components/chess/boardStyle';
+import { useBoardMarks } from '../hooks/useBoardMarks';
 import { useBoardStyle } from '../components/chess/boardStyle';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
@@ -625,8 +625,9 @@ const GameReviewPage: React.FC = () => {
   });
   const boardTouch = useBoardTouchTap(boardOrientation, positionFen, (square, piece) =>
     boardOptions.onSquareClick({ square, piece: piece as never }),
-    BOARD_FRAME_INSET
+    boardStyle.frameInset
   );
+  const boardMarks = useBoardMarks(boardOrientation, positionFen, boardStyle.frameInset);
 
   useEffect(() => {
     moveSoundKeyRef.current = '';
@@ -1094,12 +1095,14 @@ const GameReviewPage: React.FC = () => {
 
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             <div className="relative aspect-square h-full max-h-full w-auto max-w-full">
-              <div {...boardTouch} className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
-                style={{ background: boardStyle.frame, padding: `${BOARD_FRAME_INSET * 100}%` }}>
+              <div {...boardTouch} {...boardMarks.handlers} className="review-chessboard h-full w-full overflow-hidden rounded-2xl shadow-elevated"
+                style={{ background: boardStyle.frame, padding: `${boardStyle.frameInset * 100}%` }}>
                 <Chessboard
                   options={{
                     ...boardOptions,
                     ...boardStyle.options,
+                    squareStyles: { ...boardOptions.squareStyles, ...boardMarks.marks },
+                    allowDrawingArrows: true,
                     boardOrientation,
                     arrows: boardArrows,
                   }}
@@ -1214,7 +1217,7 @@ const GameReviewPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div>
                     <img
-                      src={whiteAvatar || '/pnp_logo.webp'}
+                      src={whiteAvatar || '/logo-mark.svg'}
                       alt={game.white.name}
                       className="mx-auto h-14 w-14 rounded-full border-2 border-white object-cover shadow dark:border-slate-700"
                     />
@@ -1226,7 +1229,7 @@ const GameReviewPage: React.FC = () => {
                   </div>
                   <div>
                     <img
-                      src={blackAvatar || '/pnp_logo.webp'}
+                      src={blackAvatar || '/logo-mark.svg'}
                       alt={game.black.name}
                       className="mx-auto h-14 w-14 rounded-full border-2 border-white object-cover shadow dark:border-slate-700"
                     />

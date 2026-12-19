@@ -17,10 +17,7 @@ export const LandingFooter: React.FC<{ onBookDemo: () => void }> = ({ onBookDemo
   <footer className="border-t border-black/[0.07] bg-white">
     <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr]">
       <div className="col-span-2 lg:col-span-1">
-        <div className="flex items-center gap-2.5">
-          <img src="/pnp_logo.webp" alt="" loading="lazy" className="h-9 w-9 rounded-full object-cover" />
-          <span className="text-base font-bold tracking-tight text-gray-950">Pawnsposes</span>
-        </div>
+        <img src="/logo-full.svg" alt="Pawnsposes. Chase the next move" loading="lazy" className="h-11 w-auto" />
         <p className="mt-4 max-w-xs text-sm leading-6 text-gray-600">
           Chess coaching, game analysis and focused practice for students of all age groups.
         </p>

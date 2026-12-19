@@ -13,9 +13,10 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = 'pawnsposes-theme';
-const PUBLIC_PATHS = ['/', '/login', '/register', '/learn', '/practice-hub', '/terms', '/privacy'];
+/** Always light: the landing page and the sign-in screens. */
+const PUBLIC_PATHS = ['/', '/login', '/register'];
 
-/** Pages seen before login are light from the very first paint. */
+/** Visitors who are not signed in, and the pages above, are light from the very first paint. */
 const startsLight = () =>
   typeof window !== 'undefined' &&
   (PUBLIC_PATHS.includes(window.location.pathname) || !localStorage.getItem('authToken'));

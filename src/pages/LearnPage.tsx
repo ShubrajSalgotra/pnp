@@ -5,7 +5,7 @@ import { useBooking } from '../components/booking/BookingContext';
 
 const LINKS = { book: '/#book-demo', whatsapp: '917895108392' };
 
-/** Learning path, board examples and puzzles. Open to everyone, before or after login. */
+/** Learning path, board examples and puzzles. Open to everyone, before or after login; follows the dark theme once signed in. */
 const LearnPage: React.FC = () => {
   const openBooking = useBooking();
 
@@ -21,7 +21,7 @@ const LearnPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="landing-font min-h-screen bg-white" onClickCapture={onClick}>
+    <div className="landing-font min-h-screen bg-white dark:bg-slate-950" onClickCapture={onClick}>
       <PawnsposesAI syncHash links={LINKS} engineUrl="/stockfish/stockfish.js" />
     </div>
   );
